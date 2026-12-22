@@ -6,5 +6,6 @@ enum AppServices {
     static let folder = DataFolder.forThisLaunch()
     /// A game directory has one store, so that there is one writer of game files.
     static let gameStore = GameStore(directory: folder.games)
+    static let playerStore = PlayerStore(url: folder.players)
     static let log = AppLog(file: folder.url.appending(path: "app-log.txt"))
 }

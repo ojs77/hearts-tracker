@@ -27,4 +27,15 @@ final class BackupTests: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
     }
+
+    func testTheExportHoldsTheNamesOfThePlayers() {
+        let screen = AppScreen()
+        screen.launch(sample: "four")
+
+        screen.app.navigationBars["Games"].buttons["Backup"].tap()
+
+        screen.assertShown(
+            "The file holds each game that is not uploaded, and the names of 8 players. "
+                + "Keep it outside this app.")
+    }
 }

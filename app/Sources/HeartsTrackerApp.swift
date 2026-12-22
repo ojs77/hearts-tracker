@@ -3,7 +3,8 @@ import SwiftUI
 
 @main
 struct HeartsTrackerApp: App {
-    @State private var scorebook = Scorebook(folder: AppServices.folder, gameStore: AppServices.gameStore)
+    @State private var scorebook = Scorebook(
+        folder: AppServices.folder, gameStore: AppServices.gameStore, playerStore: AppServices.playerStore)
     @State private var navigator = Navigator()
 
     var body: some Scene {

@@ -7,11 +7,13 @@ import Observation
 final class BackupModel {
     private(set) var gamesNotUploaded: Int?
     private(set) var unreadableFiles = 0
+    private(set) var exportedPlayers = 0
     private(set) var gamesFile: URL?
     private(set) var logFile: URL?
     private(set) var problem: String?
 
     private let store = AppServices.gameStore
+    private let playerStore = AppServices.playerStore
     private let log = AppServices.log
     private let shareFiles = ShareFiles()
 
@@ -25,11 +27,12 @@ final class BackupModel {
         do {
             let library = try await store.loadAll()
             gamesNotUploaded = library.unsent.count
-            unreadableFiles = library.unreadable.count
             for file in library.unreadable {
                 try? await log.record(.unreadableGameFile(file.problem))
             }
-            let export = GameExport(unsentFrom: library)
+            let export = await GameExport(unsentFrom: library, playerStore: playerStore)
+            unreadableFiles = export.unreadable.count
+            exportedPlayers = export.players?.count ?? 0
             gamesFile = try shareFiles.write(export)
             problem = nil
             try? await log.record(

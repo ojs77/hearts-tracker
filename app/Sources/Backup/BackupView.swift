@@ -17,7 +17,9 @@ struct BackupView: View {
                         .foregroundStyle(.red)
                 }
             } footer: {
-                Text("The file holds each game that is not uploaded. Keep it outside this app.")
+                Text(
+                    "The file holds each game that is not uploaded, and the names of \(model.exportedPlayers) players. Keep it outside this app."
+                )
             }
             Section("Games not uploaded") {
                 Text(model.gamesNotUploaded.map(String.init) ?? "Unknown")
