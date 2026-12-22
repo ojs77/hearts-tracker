@@ -63,3 +63,36 @@ The plan and design are in the owner's local `plans` folder (`2026-12-22-hearts-
 - The Account screen (Games toolbar) signs in, keeps the session token in the Keychain and confirms it. Sign out is local.
 - The repository secrets `GOOGLE_IOS_CLIENT_ID` and `API_BASE_URL` do not exist yet. Without them the screen says sign-in is not set up.
 - Open: deploy the test API, add the secrets, and prove sign-in on an iPhone after Sideloadly signs the app.
+
+## Task 4.1: statistics and performance rating
+
+- Built on branch `task/4.1-statistics`, stacked on `task/1.5-app-sign-in`. Not merged. Code is in `HeartsCore/Sources/HeartsCore/Statistics`.
+- For the screens: `Statistics(games:filter:)` gives `leaderboard`, `player(_:)` and `headToHead(_:against:)`. `GameProgress(game:)` gives running totals and lead changes.
+- `swift test` passes in the container (53 tests). Not tested on an iPhone.
+
+Simulation check (scripts of design section 7):
+
+- Settled ratings after 30 four-player games: strong 111, average 101, weak 87. A typical game moves a rating by 0.9 points, 99% by less than 4.6. The same simulated rounds through the Swift code give these figures.
+- Agreement with true skill, seed 21: rating 0.683, percentage method 0.694, win rate 0.492. The design gives 0.68, 0.69 and 0.44 to 0.49. The win rate is 0.002 above that range.
+- The agreement script also plays 3-player games, which the app does not permit. With 4 to 6 players only: rating 0.675, percentage method 0.674, win rate 0.476.
+- Largest `z` is 2.00 and each round sums to zero at 4, 5 and 6 players. Without the scaling rule, `z` reaches 2.24. Moon values match.
+- The scripts do not print the "23% to 26%" swing figure. A separate measurement gave 24.5% to 25.7% with moon rounds, and 22% to 24% without them at 4 to 6 players.
+
+Choices made here (change them if necessary):
+
+- A game counts if it has a result. A finished game that needs an end decision does not count until that decision.
+- The date filter uses the start time of a game. Both limits are included.
+- The provisional limit applies to the games that pass the filter.
+- Provisional players have no rank and come last. Equal ratings have equal rank.
+- A shared win counts as a win. Equal totals share a place.
+- A clean round is a round that added no points. A moon by the player is thus clean.
+- The score of one game is `100 + 100 x sum(z) / rounds`, with no smoothing. A short game can give an extreme value, also below zero.
+- A form point is the mean score of the last 10 games, or of all games before there are 10.
+- Best and worst games use that score, not the total.
+- Head to head: "ahead" means a lower total in a game that both played.
+- A lead change is a round after which no earlier leader still leads. A new shared lead with an earlier leader is not a change.
+
+Open:
+
+- Player merge does not exist yet (task 3.4). The statistics use the player IDs in the games, so a merge must change the IDs before this calculation.
+- Next: task 4.2.
