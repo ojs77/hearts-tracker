@@ -61,5 +61,6 @@ The plan and design are in the owner's local `plans` folder (`2026-12-22-hearts-
 - Not deployed. No Cloudflare or Google resources exist yet. See "Deploy the test API" in `README.md`.
 - Phone part: branch `task/1.5-app-sign-in`, stacked on `task/2.3-backup-names`, with the server part merged in.
 - The Account screen (Games toolbar) signs in, keeps the session token in the Keychain and confirms it. Sign out is local.
-- The repository secrets `GOOGLE_IOS_CLIENT_ID` and `API_BASE_URL` do not exist yet. Without them the screen says sign-in is not set up.
-- Open: deploy the test API, add the secrets, and prove sign-in on an iPhone after Sideloadly signs the app.
+- The repository secrets `GOOGLE_IOS_CLIENT_ID` and `API_BASE_URL` now exist. Mac run 51176538441 passed and put them into the app file.
+- A build without them says that sign-in is not set up. The UI test build never gets them.
+- Open: confirm that the test API is deployed, then prove sign-in on an iPhone after Sideloadly signs the app.
