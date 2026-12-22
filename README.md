@@ -24,6 +24,18 @@ The API tests run in their own Node container:
 docker run --rm -v "${PWD}/api:/work" -v hearts-tracker-node-modules:/work/node_modules -w /work node:24 sh -c "npm ci && npm run typecheck && npm test"
 ```
 
+## Sign-in on the phone
+
+The Account screen signs in with Google and sends the ID token to the API. Scoring works without it.
+
+Set two repository secrets. The Mac job puts them into the unsigned app file:
+
+- `GOOGLE_IOS_CLIENT_ID`: the iOS OAuth client ID, the same value as the Worker's `GOOGLE_CLIENT_ID`.
+- `API_BASE_URL`: the `https` address of the deployed API.
+
+Without both secrets, the screen says that sign-in is not set up. The app file holds both values,
+and signed-in GitHub users can download the files of a public repository's workflow runs.
+
 ## API
 
 A Cloudflare Worker and D1 database in `api/`. This is the test deployment.

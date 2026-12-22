@@ -15,6 +15,11 @@ struct GamesView: View {
                 .toolbar {
                     NavigationLink("Data test") { DataTestView() }
                     NavigationLink("Backup") { BackupView() }
+                    NavigationLink {
+                        AccountView()
+                    } label: {
+                        Label("Account", systemImage: "person.crop.circle")
+                    }
                 }
                 .navigationDestination(for: Route.self, destination: destination)
         }
