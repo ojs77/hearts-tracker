@@ -4,7 +4,8 @@ import SwiftUI
 struct HeartsTrackerApp: App {
     var body: some Scene {
         WindowGroup {
-            Color.clear
+            GamesView()
+                .tint(Theme.deepRed)
         }
     }
 }
