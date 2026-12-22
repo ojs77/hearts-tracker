@@ -14,7 +14,8 @@ struct RootView: View {
     }
 
     var body: some View {
-        Group {
+        // A `Group` would give the task to each screen and calculate again at every change of tab.
+        ZStack {
             switch navigator.tab {
             case .games: GamesView()
             case .leaderboard: LeaderboardView()

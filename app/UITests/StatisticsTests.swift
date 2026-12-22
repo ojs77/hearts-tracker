@@ -49,6 +49,8 @@ final class StatisticsTests: XCTestCase {
 
         open("Leaderboard", tapping: "tab-leaderboard", until: screen.app.buttons["Open Player A"])
         open("Player page", tapping: "Open Player A", until: screen.app.staticTexts["Head to head"])
+        // Eight names with no figures: this time is mostly the cost of the test itself.
+        open("Players list, for comparison", tapping: "tab-players", until: screen.app.navigationBars["Players"])
 
         let attachment = XCTAttachment(string: times.joined(separator: "\n"))
         attachment.name = "open-times"

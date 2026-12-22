@@ -81,7 +81,9 @@ struct PlayerGamesSection: View {
         StatisticsSection("Recent results") {
             let recent = Array(page.results.prefix(Self.recentGames))
             ForEach(recent, id: \.gameID) { result in
-                PlayerGameRow(title: result.won ? "Won" : "Place \(result.place)", result: result)
+                PlayerGameRow(
+                    title: result.won ? "Won" : "Place \(result.place) of \(result.playerCount)",
+                    result: result, showsPlace: false)
                 if result.gameID != recent.last?.gameID { Divider() }
             }
         }
@@ -91,6 +93,8 @@ struct PlayerGamesSection: View {
 private struct PlayerGameRow: View {
     let title: String
     let result: PlayerGameResult
+    /// False when the title already says the place.
+    var showsPlace = true
     @Environment(Navigator.self) private var navigator
 
     var body: some View {
@@ -98,10 +102,7 @@ private struct PlayerGameRow: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
-                    Text(
-                        "\(result.total) points, place \(result.place) of \(result.playerCount), "
-                            + "rating \(Figures.rating(result.score))"
-                    )
+                    Text(details)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 }
@@ -111,6 +112,11 @@ private struct PlayerGameRow: View {
                     .foregroundStyle(.secondary)
             }
         }
+    }
+
+    private var details: String {
+        let place = showsPlace ? "place \(result.place) of \(result.playerCount), " : ""
+        return "\(result.total) points, \(place)rating \(Figures.rating(result.score))"
     }
 
     private var date: String {

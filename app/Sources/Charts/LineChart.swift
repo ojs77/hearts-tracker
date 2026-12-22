@@ -90,6 +90,14 @@ struct LineChart: View {
         let places = LabelSpread.positions(
             wanted, gap: labelGap, within: plot.minY - 4...plot.maxY + 4)
         for (line, place) in zip(lines, places) {
+            // A label that moved keeps a link to its line, also when another line hides that one.
+            let end = y(line.values.last ?? 0, in: plot)
+            if abs(place - end) > 1 {
+                var link = Path()
+                link.move(to: CGPoint(x: x(line.values.count - 1, in: plot) + 5, y: end))
+                link.addLine(to: CGPoint(x: plot.maxX + 8, y: place))
+                context.stroke(link, with: .color(line.colour), lineWidth: 1.5)
+            }
             context.draw(
                 Text(line.endLabel).font(.footnote.weight(.semibold)).foregroundStyle(Color.primary),
                 at: CGPoint(x: plot.maxX + 10, y: place), anchor: .leading)
