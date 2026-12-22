@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Sign-in to the server. Scoring does not need it.
 struct AccountView: View {
-    @State private var model = AppServices.signIn.map(AccountModel.init)
+    @State private var model = AppServices.signIn.map { AccountModel(configuration: $0) }
 
     var body: some View {
         List {
