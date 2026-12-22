@@ -17,6 +17,7 @@ struct GamesView: View {
             .navigationTitle("Games")
             .toolbar {
                 NavigationLink("Data test") { DataTestView() }
+                NavigationLink("Backup") { BackupView() }
             }
         }
     }
