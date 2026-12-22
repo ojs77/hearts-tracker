@@ -53,3 +53,10 @@ The plan and design are in the owner's local `plans` folder (`2026-12-22-hearts-
 - Not tested on an iPhone: the screen stays on, the share sheet, and one-hand use.
 - Not built: the tab bar (Leaderboard and Players are step 4) and the "games to upload" line on Games (the Backup screen shows the count).
 - Next: task 2.4.
+
+## Task 1.5: sign-in Worker (server part)
+
+- Test API in `api/` on branch `task/1.5-signin-worker`, stacked on task 1.1.
+- 13 behaviour tests and the type check pass in a `node:24` container.
+- Not deployed. No Cloudflare or Google resources exist yet. See "Deploy the test API" in `README.md`.
+- Open: the iPhone side of sign-in, and proof that it works after Sideloadly signs the app.
