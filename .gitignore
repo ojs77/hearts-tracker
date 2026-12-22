@@ -3,3 +3,6 @@ __pycache__/
 .blocked-names
 .env
 .dev.vars
+node_modules/
+.wrangler/
+wrangler.local.jsonc
