@@ -7,7 +7,7 @@ struct GameList: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            LazyVStack(alignment: .leading, spacing: 20) {
                 if !scorebook.fileProblems.isEmpty {
                     FileProblemsCard(problems: scorebook.fileProblems)
                 }
@@ -35,7 +35,7 @@ struct GameList: View {
                 Text(title)
                     .font(.title3.bold())
                     .accessibilityAddTraits(.isHeader)
-                VStack(spacing: 0) {
+                LazyVStack(spacing: 0) {
                     ForEach(games) { game in
                         row(game)
                         if game.id != games.last?.id { Divider() }

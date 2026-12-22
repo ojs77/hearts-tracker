@@ -24,7 +24,11 @@ struct FileProblem: Identifiable, Equatable {
 final class Scorebook {
     private(set) var isLoaded = false
     /// Newest first.
-    private(set) var games: [Game] = []
+    private(set) var games: [Game] = [] {
+        didSet { revision += 1 }
+    }
+    /// Increases with every change of the games.
+    private(set) var revision = 0
     private(set) var roster = PlayerRoster()
     private(set) var fileProblems: [FileProblem] = []
     /// False while the player file cannot be read. It must not be replaced.

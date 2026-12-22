@@ -10,7 +10,12 @@ struct GamesView: View {
         NavigationStack(path: $navigator.path) {
             content
                 .background(Theme.background)
-                .safeAreaInset(edge: .bottom) { newGameButton }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    VStack(spacing: 0) {
+                        newGameButton
+                        TabBar()
+                    }
+                }
                 .navigationTitle("Games")
                 .toolbar {
                     NavigationLink("Data test") { DataTestView() }

@@ -16,11 +16,45 @@ enum Route: Hashable {
     }
 }
 
+enum AppTab: CaseIterable {
+    case games, leaderboard, players
+
+    var title: String {
+        switch self {
+        case .games: "Games"
+        case .leaderboard: "Leaderboard"
+        case .players: "Players"
+        }
+    }
+}
+
 /// Which screens are open.
 @MainActor
 @Observable
 final class Navigator {
+    private(set) var tab = AppTab.games
+    /// The screens above the Games tab.
     var path: [Route] = []
+    var leaderboardPath: [PlayerID] = []
+    var playersPath: [PlayerID] = []
+
+    /// A tap on the open tab goes back to its first screen.
+    func show(_ newTab: AppTab) {
+        if tab == newTab {
+            switch newTab {
+            case .games: path = []
+            case .leaderboard: leaderboardPath = []
+            case .players: playersPath = []
+            }
+        }
+        tab = newTab
+    }
+
+    /// Opens the rounds and the chart of a game from a statistics screen.
+    func showRounds(of game: Game.ID) {
+        path = [.score(game), .rounds(game)]
+        tab = .games
+    }
 }
 
 /// Keeps the screen on while a screen of an active game is open.

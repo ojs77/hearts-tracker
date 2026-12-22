@@ -96,3 +96,28 @@ Open:
 
 - Player merge does not exist yet (task 3.4). The statistics use the player IDs in the games, so a merge must change the IDs before this calculation.
 - Next: task 4.2.
+
+## Task 4.2: statistics screens
+
+- Built on branch `task/4.2-statistics-screens`, stacked on `task/4.1-statistics`. Not merged.
+- Screens: tab bar (Games, Leaderboard, Players), Leaderboard with filters and sorting, player list, player page, and the Rounds screen with the running total chart and round table.
+- A report of all figures is calculated off the main actor (`StatisticsCalculator`) after each change, so the pages open with no more work. `HeartsCore` tests limit the calculation of 500 games to 1 second (about 0.2 s in the container, debug build).
+- `swift test` passes in the container (58 tests). The UI tests and screenshots run only on the Mac job; see the pull request.
+- Not tested on an iPhone: airplane mode, speed, and one-hand use. The screens use only local files.
+
+Choices made here (change them if necessary):
+
+- Head to head is a section of the player page, as in the mockup. It has no page of its own.
+- The Players tab is a list of names. The mockup shows only a player page.
+- The filters are one setting for the leaderboard and the player pages. The player page shows them only when a filter is active.
+- Periods: all time, last 30 days, last 3 months, last 12 months.
+- Provisional players stay last in every sort order.
+- Best game, worst game and the last 10 results are below the head to head list. The mockup does not show them.
+- A tap on such a game opens its Rounds screen in the Games tab.
+- The chart and table replace the old list of rounds. A tap on a table row still corrects the round. Lead changes are one line below the chart.
+- The tab bar is drawn as in the mockup, not the system tab bar.
+
+Open:
+
+- The Games screen still has no "games to upload" line.
+- The live view parts of the mockup (Live mark, take over) belong to step 5.
