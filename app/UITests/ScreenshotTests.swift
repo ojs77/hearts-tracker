@@ -12,6 +12,7 @@ final class ScreenshotTests: XCTestCase {
     func testGamesScreen() {
         let screen = AppScreen()
         screen.launch(sample: "history")
+        screen.assertShown("4 players, 1 round")
         attach(screen, "games")
         screen.tap("New game")
         for player in ["Player A", "Player B", "Player C", "Player D"] {

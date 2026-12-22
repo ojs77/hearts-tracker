@@ -37,6 +37,7 @@ struct NewGameView: View {
                 .disabled(!GameRules.allowedPlayers.contains(chosen.count) || targetPoints == nil)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
+                .background(Theme.background)
         }
     }
 
@@ -73,7 +74,7 @@ struct NewGameView: View {
         } label: {
             HStack {
                 Text(player.name)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Color.primary)
                 Spacer()
                 if let seat {
                     Image(systemName: "\(seat + 1).circle.fill")

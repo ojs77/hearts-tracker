@@ -121,7 +121,7 @@ private struct EndedGameRow: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
-                    Text("\(game.players.count) players, \(game.rounds.count) rounds")
+                    Text("\(game.players.count) players, \(rounds)")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -131,6 +131,10 @@ private struct EndedGameRow: View {
                     .foregroundStyle(.secondary)
             }
         }
+    }
+
+    private var rounds: String {
+        game.rounds.count == 1 ? "1 round" : "\(game.rounds.count) rounds"
     }
 
     private var title: String {

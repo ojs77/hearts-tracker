@@ -81,7 +81,9 @@ struct RoundsView: View {
     private func points(of round: Round, in game: Game) -> String {
         game.players.map { player in
             let queen = round.queenHolder == player ? " ♠" : ""
+            // Non-breaking spaces keep a name and its points on one line.
             return "\(scorebook.name(of: player)) \(round.points(for: player))\(queen)"
+                .replacingOccurrences(of: " ", with: "\u{00A0}")
         }
         .joined(separator: " · ")
     }

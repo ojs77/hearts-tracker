@@ -44,6 +44,7 @@ struct GamesView: View {
             .buttonStyle(WideButtonStyle(fill: .primary, ink: Color(uiColor: .systemBackground)))
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
+            .background(Theme.background)
     }
 
     @ViewBuilder

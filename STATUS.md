@@ -38,3 +38,18 @@ The plan and design are in the owner's local `plans` folder (`2026-12-22-hearts-
 - All screens must use `AppServices.gameStore` and `AppServices.log`. A second store or another directory makes the export miss games.
 - `swift test` passes in the container (26 tests). See the pull request for the Mac job.
 - Not tested on an iPhone: the share sheet, and the expiry date from a real profile.
+
+## Task 2.2: scoring screens
+
+- Built on branch `task/2.2-scoring-screens` (pull request 7, not merged), stacked on `task/2.3-export-and-log`.
+- Screens: Games, New game, Score entry, Rounds with round correction, Pause, End early, Share result.
+- `HeartsCore` adds `RoundDraft`, `GameSummary`, `PlayerRoster` and `PlayerStore`. The app has one game store, `AppServices.gameStore`.
+- `swift test` passes in the container (38 tests). The UI tests run only on the Mac job; see the pull request for the result.
+- Limits chosen here: a name has at most 20 characters, and two regular players cannot have the same name.
+- A removed player keeps the name in old games. Player names are in `players.json`.
+- A start or a resume pauses any other active game.
+- Open: the game export holds player IDs only. Add the player records to `GameExport`, or a restore loses the names.
+- Open: players cannot be changed after a game starts. Before round 1, end it with "No result" and start again.
+- Not tested on an iPhone: the screen stays on, the share sheet, and one-hand use.
+- Not built: the tab bar (Leaderboard and Players are step 4) and the "games to upload" line on Games (the Backup screen shows the count).
+- Next: task 2.4.
