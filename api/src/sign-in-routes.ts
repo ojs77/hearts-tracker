@@ -1,14 +1,10 @@
 import { AccountStore } from './account-store';
+import type { Authenticator } from './authenticator';
 import { AuthenticationError, type GoogleIdTokenVerifier } from './google-id-token-verifier';
+import { reply, unauthorized } from './replies';
 import { SessionStore } from './session-store';
 
 const MAX_BODY_LENGTH = 8192;
-
-function reply(status: number, body: unknown): Response {
-  return Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
-}
-
-const unauthorized = () => reply(401, { error: 'unauthorized' });
 
 async function readIdToken(request: Request): Promise<string> {
   const text = await request.text();
@@ -28,6 +24,7 @@ export class SignInRoutes {
     private readonly verifier: () => GoogleIdTokenVerifier,
     private readonly accounts: AccountStore,
     private readonly sessions: SessionStore,
+    private readonly authenticator: Authenticator,
   ) {}
 
   async signIn(request: Request): Promise<Response> {
@@ -42,8 +39,7 @@ export class SignInRoutes {
   }
 
   async account(request: Request): Promise<Response> {
-    const token = request.headers.get('authorization')?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];
-    const accountId = token ? await this.sessions.resolve(token) : null;
+    const accountId = await this.authenticator.accountId(request);
     const account = accountId ? await this.accounts.find(accountId) : null;
     return account ? reply(200, { account }) : unauthorized();
   }
