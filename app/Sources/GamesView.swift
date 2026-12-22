@@ -15,6 +15,9 @@ struct GamesView: View {
                     .foregroundStyle(.secondary)
             }
             .navigationTitle("Games")
+            .toolbar {
+                NavigationLink("Data test") { DataTestView() }
+            }
         }
     }
 }
