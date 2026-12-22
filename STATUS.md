@@ -27,3 +27,14 @@ The plan and design are in the owner's local `plans` folder (`2026-12-22-hearts-
 - Not included: player records and names, so "known player" and name length checks are still open. Task 2.2 needs a player store.
 - Not included: sync actions. The files hold the sync fields, and a save keeps them.
 - Next: task 2.2.
+
+## Task 2.3: export, app log, signature expiry
+
+- Built on branch `task/2.3-export-and-log`, stacked on `task/2.1-rules-and-files`. Not merged.
+- The Backup screen (button on the Games screen) exports the games that are not uploaded, sends the app log, and shows the count and the signature expiry date.
+- The export holds the game files, and the bytes of files that the app cannot read. `GameExportCoder` reads it back. There is no import screen.
+- To add player names later, add an optional field to `GameExport`.
+- The log accepts only the cases of `LogEvent`, which take no free text.
+- All screens must use `AppServices.gameStore` and `AppServices.log`. A second store or another directory makes the export miss games.
+- `swift test` passes in the container (26 tests). See the pull request for the Mac job.
+- Not tested on an iPhone: the share sheet, and the expiry date from a real profile.
