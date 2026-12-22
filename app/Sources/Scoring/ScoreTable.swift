@@ -46,7 +46,7 @@ struct ScoreTable: View {
         let hasQueen = draft?.queenHolder == player
         let points = draft?.points(of: player)
         let total = game.totals[player, default: 0]
-        let note = note(for: player)
+        let badge = self.badge(for: player)
         return Button {
             select(player)
         } label: {
@@ -54,8 +54,8 @@ struct ScoreTable: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(scorebook.name(of: player))
                         .fontWeight(selected ? .semibold : .regular)
-                    if let note {
-                        Text(note)
+                    if let badge {
+                        Text(badge)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -78,17 +78,17 @@ struct ScoreTable: View {
         .buttonStyle(.plain)
         .allowsHitTesting(draft != nil)
         .accessibilityLabel("Edit \(scorebook.name(of: player))")
-        .accessibilityValue(spoken(points: points, total: total, hasQueen: hasQueen, note: note))
+        .accessibilityValue(spoken(points: points, total: total, hasQueen: hasQueen, badge: badge))
     }
 
-    private func spoken(points: Int?, total: Int, hasQueen: Bool, note: String?) -> String {
+    private func spoken(points: Int?, total: Int, hasQueen: Bool, badge: String?) -> String {
         var parts = ["This round \(points.map(String.init) ?? "none")", "total \(total)"]
         if hasQueen { parts.append("Queen of Spades") }
-        if let note { parts.append(note.lowercased()) }
+        if let badge { parts.append(badge.lowercased()) }
         return parts.joined(separator: ", ")
     }
 
-    private func note(for player: PlayerID) -> String? {
+    private func badge(for player: PlayerID) -> String? {
         if game.winners.contains(player) { return "Winner" }
         return game.status.isOpen && game.leaders.contains(player) ? "Leading" : nil
     }
