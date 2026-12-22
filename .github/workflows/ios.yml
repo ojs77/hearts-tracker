@@ -20,6 +20,7 @@ jobs:
         run: |
           echo "SIMULATOR=$(xcrun simctl create test-phone com.apple.CoreSimulator.SimDeviceType.iPhone-14-Pro-Max)" >> "$GITHUB_ENV"
       # The simulator ignores the appearance that a test requests, so set it here and run in two passes.
+      # The tests sign ad hoc ("-"): an unsigned simulator app cannot use the Keychain.
       - name: UI tests
         run: |
           xcrun simctl boot "$SIMULATOR"
@@ -29,7 +30,7 @@ jobs:
             xcrun simctl ui "$SIMULATOR" appearance "$1"
             xcodebuild test -project HeartsTracker.xcodeproj -scheme HeartsTracker \
               -destination "id=$SIMULATOR" -parallel-testing-enabled NO \
-              -resultBundlePath "Result-$1.xcresult" CODE_SIGNING_ALLOWED=NO "$2"
+              -resultBundlePath "Result-$1.xcresult" CODE_SIGN_IDENTITY=- "$2"
           }
           run_tests light "-skip-testing:$dark"
           run_tests dark "-only-testing:$dark"
