@@ -5,3 +5,6 @@ __pycache__/
 .dev.vars
 app/*.xcodeproj/
 app/Generated/
+node_modules/
+.wrangler/
+wrangler.local.jsonc

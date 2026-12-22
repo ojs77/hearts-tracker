@@ -26,6 +26,7 @@ public enum LogEvent: Equatable, Sendable {
 
 public enum LogAction: String, Sendable {
     case export
+    case signIn = "sign-in"
 }
 
 /// The domain and number of an error. Its description can hold paths or personal data.

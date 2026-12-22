@@ -1,0 +1,50 @@
+import Foundation
+
+/// The requests and replies of the server's account routes.
+struct AccountAPI: Sendable {
+    let baseURL: URL
+    let transport: any APITransport
+
+    func openSession(idToken: String) async throws -> String {
+        let request = APIRequest(
+            method: "POST", url: baseURL.appending(path: "v1/session"),
+            headers: ["Content-Type": "application/json"],
+            body: try JSONEncoder().encode(["idToken": idToken]))
+        let reply: SessionReply = try await send(request, expecting: 201, refusal: .refused)
+        return reply.sessionToken
+    }
+
+    func account(sessionToken: String) async throws -> Account {
+        let request = APIRequest(
+            method: "GET", url: baseURL.appending(path: "v1/account"),
+            headers: ["Authorization": "Bearer \(sessionToken)"])
+        let reply: AccountReply = try await send(request, expecting: 200, refusal: .sessionEnded)
+        return reply.account
+    }
+
+    private func send<Reply: Decodable>(
+        _ request: APIRequest, expecting status: Int, refusal: AccountError
+    ) async throws -> Reply {
+        let response: APIResponse
+        do {
+            response = try await transport.send(request)
+        } catch {
+            throw AccountError.unreachable
+        }
+        if response.status == 401 { throw refusal }
+        guard response.status == status else { throw AccountError.server(status: response.status) }
+        do {
+            return try JSONDecoder().decode(Reply.self, from: response.body)
+        } catch {
+            throw AccountError.unexpectedReply
+        }
+    }
+
+    private struct SessionReply: Decodable {
+        let sessionToken: String
+    }
+
+    private struct AccountReply: Decodable {
+        let account: Account
+    }
+}

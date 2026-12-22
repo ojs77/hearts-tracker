@@ -5,6 +5,9 @@ options:
 packages:
   HeartsCore:
     path: ../HeartsCore
+  GoogleSignIn:
+    url: https://github.com/google/GoogleSignIn-iOS
+    from: "9.0.0"
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -18,6 +21,8 @@ targets:
     sources: [Sources]
     dependencies:
       - package: HeartsCore
+      - package: GoogleSignIn
+        product: GoogleSignIn
     info:
       path: Generated/Info.plist
       properties:

@@ -1,3 +1,4 @@
+import GoogleSignIn
 import HeartsCore
 import SwiftUI
 
@@ -14,6 +15,7 @@ struct HeartsTrackerApp: App {
                 .environment(scorebook)
                 .environment(navigator)
                 .tint(Theme.accent)
+                .onOpenURL { GIDSignIn.sharedInstance.handle($0) }
                 .task { await scorebook.load() }
                 .task {
                     let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString")
