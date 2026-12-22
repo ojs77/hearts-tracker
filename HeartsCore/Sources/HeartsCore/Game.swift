@@ -33,6 +33,12 @@ public struct Game: Equatable, Sendable, Identifiable {
             uniquingKeysWith: { first, _ in first })
     }
 
+    /// The players with the lowest total. Empty before the first round.
+    public var leaders: [PlayerID] {
+        guard !rounds.isEmpty, let lowest = totals.values.min() else { return [] }
+        return players.filter { totals[$0] == lowest }
+    }
+
     /// Empty until the game has a result. Equal lowest totals share the win.
     public var winners: [PlayerID] {
         let hasResult = status == .endedCounted || (status == .finished && isTargetReached)

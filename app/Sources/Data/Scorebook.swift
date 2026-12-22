@@ -1,0 +1,164 @@
+import Foundation
+import HeartsCore
+import Observation
+
+/// A file that the app cannot use. The app keeps it and shows it.
+struct FileProblem: Identifiable, Equatable {
+    let name: String
+    let reason: String
+
+    var id: String { name }
+
+    init(url: URL, problem: GameFileProblem) {
+        name = url.lastPathComponent
+        switch problem {
+        case .damaged: reason = "The file is damaged."
+        case .newerSchema: reason = "A newer version of the app wrote this file."
+        }
+    }
+}
+
+/// The games and players that the screens show. A change shows at once and is then saved.
+@MainActor
+@Observable
+final class Scorebook {
+    private(set) var isLoaded = false
+    /// Newest first.
+    private(set) var games: [Game] = []
+    private(set) var roster = PlayerRoster()
+    private(set) var fileProblems: [FileProblem] = []
+    /// False while the player file cannot be read. It must not be replaced.
+    private(set) var canChangePlayers = true
+    /// The last change that did not work.
+    var failure: String?
+
+    private let folder: DataFolder
+    private let gameStore: GameStore
+    private let playerStore: PlayerStore
+    private var lastWrite: Task<Void, Never>?
+
+    /// - Parameter gameStore: The store of `DataFolder/games`, shared with the Backup screen.
+    init(folder: DataFolder, gameStore: GameStore) {
+        self.folder = folder
+        self.gameStore = gameStore
+        playerStore = PlayerStore(url: folder.players)
+    }
+
+    func load() async {
+        guard !isLoaded else { return }
+        #if DEBUG
+            await SampleData.writeIfRequested(to: folder)
+        #endif
+        var problems: [FileProblem] = []
+        do {
+            roster = try await playerStore.load()
+        } catch {
+            canChangePlayers = false
+            problems.append(FileProblem(url: folder.players, problem: error))
+        }
+        do {
+            let library = try await gameStore.loadAll()
+            games = library.files.map(\.game)
+            problems += library.unreadable.map { FileProblem(url: $0.url, problem: $0.problem) }
+        } catch {
+            failure = "The saved games cannot be listed. \(error.localizedDescription)"
+        }
+        fileProblems = problems
+        isLoaded = true
+    }
+
+    func game(_ id: Game.ID) -> Game? {
+        games.first { $0.id == id }
+    }
+
+    func name(of id: PlayerID) -> String {
+        roster.name(of: id) ?? "Unknown player"
+    }
+
+    func names(of game: Game) -> String {
+        game.players.map { name(of: $0) }.joined(separator: ", ")
+    }
+
+    func summary(of game: Game) -> GameSummary {
+        GameSummary(game: game) { [roster] in roster.name(of: $0) ?? "Unknown player" }
+    }
+
+    // MARK: Players
+
+    @discardableResult
+    func addPlayer(_ name: String) throws -> Player {
+        var changed = roster
+        let player = try changed.add(name: name)
+        save(changed)
+        return player
+    }
+
+    func removePlayer(_ id: PlayerID) {
+        var changed = roster
+        changed.retire(id)
+        save(changed)
+    }
+
+    // MARK: Games
+
+    /// Another game that is still active is paused.
+    func startGame(players: [PlayerID], target: Int) -> Game.ID? {
+        do {
+            let game = try Game(players: players, rules: GameRules(target: target))
+            games.insert(game, at: 0)
+            save(game)
+            pauseGames(except: game.id)
+            return game.id
+        } catch {
+            failure = "The game cannot start. The target must be from 1 to 1000."
+            return nil
+        }
+    }
+
+    @discardableResult
+    func change(_ id: Game.ID, _ apply: (inout Game) throws -> Void) -> Bool {
+        guard let index = games.firstIndex(where: { $0.id == id }) else { return false }
+        var game = games[index]
+        do {
+            try apply(&game)
+        } catch {
+            failure = "This change is not possible now."
+            return false
+        }
+        games[index] = game
+        save(game)
+        if game.status == .active { pauseGames(except: id) }
+        return true
+    }
+
+    private func pauseGames(except id: Game.ID) {
+        for other in games where other.id != id && other.status == .active {
+            change(other.id) { try $0.pause() }
+        }
+    }
+
+    // MARK: Saving
+
+    private func save(_ game: Game) {
+        write { [gameStore] in try await gameStore.save(game) }
+    }
+
+    private func save(_ changed: PlayerRoster) {
+        guard canChangePlayers else { return }
+        roster = changed
+        write { [playerStore] in try await playerStore.save(changed) }
+    }
+
+    /// Writes run one after the other, so an older state never replaces a newer one.
+    private func write(_ operation: @escaping @Sendable () async throws -> Void) {
+        let previous = lastWrite
+        lastWrite = Task {
+            await previous?.value
+            do {
+                try await operation()
+            } catch {
+                failure = "The last change is not saved. \(error.localizedDescription)"
+            }
+        }
+    }
+}
