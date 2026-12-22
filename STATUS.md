@@ -4,7 +4,7 @@ The plan and design are in the owner's local `plans` folder (`2026-12-22-hearts-
 
 ## Task 1.1: repository, Swift container, Linux test job, privacy check
 
-- Done locally on branch `task/1.1-repo-and-checks`: container, `HeartsCore` package, privacy check with tests, CI workflow.
-- Not done: create the public GitHub repository, set the `BLOCKED_NAMES` secret, push, confirm that CI runs, and confirm that a planted fake key makes CI fail.
-- Blocked on: GitHub login (`gh auth login`) by the owner.
-- Next after that: task 1.2.
+- Complete on branch `task/1.1-repo-and-checks` (pull request 1, not merged).
+- CI passed on push. A planted fake key on a temporary branch made CI fail; the branch is deleted.
+- Open: add the other players' names to the `BLOCKED_NAMES` secret.
+- Next: task 1.2.
