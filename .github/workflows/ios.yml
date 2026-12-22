@@ -9,7 +9,7 @@ jobs:
   app:
     # Temporary: arm64 Mac runners had no capacity on 2026-12-22. The plan is xcode-27; this image has Xcode 26.
     runs-on: macos-26-intel
-    timeout-minutes: 30
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: app
