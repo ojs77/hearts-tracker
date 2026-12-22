@@ -1,0 +1,48 @@
+name: HeartsTracker
+options:
+  deploymentTarget:
+    iOS: "26.0"
+packages:
+  HeartsCore:
+    path: ../HeartsCore
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  HeartsTracker:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    dependencies:
+      - package: HeartsCore
+    info:
+      path: Generated/Info.plist
+      properties:
+        CFBundleDisplayName: Hearts
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.heartstracker.HeartsTracker
+  HeartsTrackerUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: HeartsTracker
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.heartstracker.HeartsTrackerUITests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  HeartsTracker:
+    build:
+      targets:
+        HeartsTracker: all
+    test:
+      targets: [HeartsTrackerUITests]

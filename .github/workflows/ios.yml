@@ -1,0 +1,59 @@
+name: ios
+
+on: [push]
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    # Temporary: arm64 Mac runners had no capacity on 2026-12-22. The plan is xcode-27; this image has Xcode 26.
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Create a simulator of the test phone
+        run: |
+          echo "SIMULATOR=$(xcrun simctl create test-phone com.apple.CoreSimulator.SimDeviceType.iPhone-14-Pro-Max)" >> "$GITHUB_ENV"
+      # The simulator ignores the appearance that a test requests, so set it here and run in two passes.
+      - name: UI tests
+        run: |
+          xcrun simctl boot "$SIMULATOR"
+          xcrun simctl bootstatus "$SIMULATOR"
+          dark=HeartsTrackerUITests/LaunchTests/testTheAppOpensOnTheGamesScreenInDarkMode
+          run_tests() {
+            xcrun simctl ui "$SIMULATOR" appearance "$1"
+            xcodebuild test -project HeartsTracker.xcodeproj -scheme HeartsTracker \
+              -destination "id=$SIMULATOR" -parallel-testing-enabled NO \
+              -resultBundlePath "Result-$1.xcresult" CODE_SIGNING_ALLOWED=NO "$2"
+          }
+          run_tests light "-skip-testing:$dark"
+          run_tests dark "-only-testing:$dark"
+      - name: Export screenshots
+        if: success() || failure()
+        run: |
+          for bundle in Result-*.xcresult; do
+            xcrun xcresulttool export attachments --path "$bundle" --output-path "screenshots/${bundle%.xcresult}"
+          done
+      - uses: actions/upload-artifact@v7
+        if: success() || failure()
+        with:
+          name: screenshots
+          path: app/screenshots
+      - name: Build the unsigned app file
+        run: |
+          xcodebuild build -project HeartsTracker.xcodeproj -scheme HeartsTracker -configuration Release \
+            -destination "generic/platform=iOS" -derivedDataPath Build CODE_SIGNING_ALLOWED=NO
+          mkdir Payload
+          cp -R Build/Build/Products/Release-iphoneos/HeartsTracker.app Payload/
+          zip -qr HeartsTracker-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v7
+        with:
+          name: HeartsTracker-unsigned
+          path: app/HeartsTracker-unsigned.ipa
+          if-no-files-found: error
