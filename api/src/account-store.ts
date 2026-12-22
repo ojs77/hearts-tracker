@@ -1,11 +1,15 @@
 import type { Account, ProviderIdentity } from './identity';
 
-type AccountRow = { id: string; provider: string; display_name: string | null };
+type AccountRow = { id: string; provider: string; display_name: string | null; player_id: string | null };
+
+const COLUMNS = `id, provider, display_name,
+  (SELECT player_id FROM account_players WHERE account_id = accounts.id) AS player_id`;
 
 const toAccount = (row: AccountRow): Account => ({
   id: row.id,
   provider: row.provider,
   displayName: row.display_name,
+  playerId: row.player_id,
 });
 
 export class AccountStore {
@@ -17,7 +21,7 @@ export class AccountStore {
       .prepare(`INSERT INTO accounts (id, provider, subject, display_name, created_at_ms)
         VALUES (?, ?, ?, ?, ?)
         ON CONFLICT (provider, subject) DO UPDATE SET display_name = excluded.display_name
-        RETURNING id, provider, display_name`)
+        RETURNING ${COLUMNS}`)
       .bind(crypto.randomUUID(), identity.provider, identity.subject, identity.displayName, this.now())
       .first<AccountRow>();
     return toAccount(row!);
@@ -25,9 +29,14 @@ export class AccountStore {
 
   async find(id: string): Promise<Account | null> {
     const row = await this.db
-      .prepare('SELECT id, provider, display_name FROM accounts WHERE id = ?')
+      .prepare(`SELECT ${COLUMNS} FROM accounts WHERE id = ?`)
       .bind(id)
       .first<AccountRow>();
     return row && toAccount(row);
+  }
+
+  async isBlocked(id: string): Promise<boolean> {
+    const row = await this.db.prepare('SELECT 1 FROM accounts WHERE id = ? AND blocked_at_ms IS NOT NULL').bind(id).first();
+    return row !== null;
   }
 }

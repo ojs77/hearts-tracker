@@ -5,6 +5,8 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig(async () => {
   const migrations = await readD1Migrations(fileURLToPath(new URL('./migrations', import.meta.url)));
   return {
+    // The request limit test sends more than 600 requests.
+    test: { testTimeout: 30_000 },
     plugins: [
       cloudflareTest({
         wrangler: { configPath: './wrangler.jsonc' },

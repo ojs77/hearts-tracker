@@ -1,6 +1,7 @@
 import { AccountStore } from './account-store';
-import type { Authenticator } from './authenticator';
+import type { Gatekeeper } from './gatekeeper';
 import { AuthenticationError, type GoogleIdTokenVerifier } from './google-id-token-verifier';
+import { Refusal } from './refusal';
 import { reply, unauthorized } from './replies';
 import { SessionStore } from './session-store';
 
@@ -24,13 +25,14 @@ export class SignInRoutes {
     private readonly verifier: () => GoogleIdTokenVerifier,
     private readonly accounts: AccountStore,
     private readonly sessions: SessionStore,
-    private readonly authenticator: Authenticator,
+    private readonly gatekeeper: Gatekeeper,
   ) {}
 
   async signIn(request: Request): Promise<Response> {
     try {
       const identity = await this.verifier().verify(await readIdToken(request));
       const account = await this.accounts.findOrCreate(identity);
+      await this.gatekeeper.admitSignIn(account.id);
       return reply(201, { sessionToken: await this.sessions.open(account.id), account });
     } catch (error) {
       if (error instanceof AuthenticationError) return unauthorized();
@@ -39,8 +41,8 @@ export class SignInRoutes {
   }
 
   async account(request: Request): Promise<Response> {
-    const accountId = await this.authenticator.accountId(request);
-    const account = accountId ? await this.accounts.find(accountId) : null;
-    return account ? reply(200, { account }) : unauthorized();
+    const account = await this.accounts.find(await this.gatekeeper.reader(request));
+    if (!account) throw new Refusal(401, 'unauthorized');
+    return reply(200, { account });
   }
 }

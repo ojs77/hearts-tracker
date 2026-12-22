@@ -73,3 +73,12 @@ The plan and design are in the owner's local `plans` folder (`2026-12-22-hearts-
 - Choices: the download list holds every game (no change cursor). A repeat of any stored upload returns without a new version. A stale scorer number gives a side version also when the edit counter is lower. A player name with `@` is refused. The server never changes a known player.
 - Open for task 3.3: the phone needs a stored device ID, and must refuse `@` in names.
 - Open for task 3.4: version list, "Use this version", delete and restore, merge.
+## Task 3.2: limits, block, player link
+
+- Built on branch `task/3.2-sessions-limits`, stacked on `task/3.1-server-storage`. Not merged.
+- Migration `0003`: daily write limits, account block, account to player link with an audit table. Sessions are those of task 1.5.
+- 88 API tests and the type check pass in a `node:24` container. The test runner timeout is now 30 seconds, because one test sends more than 600 requests.
+- Choices: 1000 writes for each account and 3000 in total for each day; 600 requests for each IP address in 60 seconds (Workers rate limit binding, so no database writes). A block is a database column that the owner sets by SQL; there is no admin screen or admin route. Sign-ins count as writes.
+- Public data has no account data. Player names are public, as the users typed them.
+- Open for task 3.3: handle `403 blocked` and `429`. The app now shows them as a server error.
+- Not verified: the request limit on Cloudflare, and sign-in from a phone against this version.

@@ -1,9 +1,9 @@
 /** The HTTP side of uploading and downloading games. */
-import type { Authenticator } from './authenticator';
 import { InvalidUpload } from './game';
 import type { GameStore } from './game-store';
+import type { Gatekeeper } from './gatekeeper';
 import type { PlayerStore } from './player-store';
-import { notFound, reply, unauthorized } from './replies';
+import { notFound, reply } from './replies';
 import { parseUpload } from './upload-parser';
 import type { UploadService } from './upload-service';
 
@@ -18,15 +18,14 @@ async function readLimited(request: Request): Promise<string | null> {
 
 export class GameRoutes {
   constructor(
-    private readonly authenticator: Authenticator,
+    private readonly gatekeeper: Gatekeeper,
     private readonly uploads: UploadService,
     private readonly games: GameStore,
     private readonly players: PlayerStore,
   ) {}
 
   async upload(request: Request, gameId: string): Promise<Response> {
-    const accountId = await this.authenticator.accountId(request);
-    if (!accountId) return unauthorized();
+    const accountId = await this.gatekeeper.writer(request);
     const text = await readLimited(request);
     if (text === null) return reply(413, { error: 'too_large' });
     try {

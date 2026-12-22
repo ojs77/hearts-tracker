@@ -11,5 +11,12 @@
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+  // Writes for each UTC day. The free D1 limits are shared with other projects.
+  "vars": {
+    "WRITE_LIMIT_ACCOUNT": "1000",
+    "WRITE_LIMIT_TOTAL": "3000"
+  },
+  // Requests for each IP address in 60 seconds. A live view uses 20 for each phone.
+  "ratelimits": [{ "name": "REQUEST_LIMITER", "namespace_id": "40021", "simple": { "limit": 600, "period": 60 } }]
 }
