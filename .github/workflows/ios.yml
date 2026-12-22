@@ -19,13 +19,26 @@ jobs:
       - name: Create a simulator of the test phone
         run: |
           echo "SIMULATOR=$(xcrun simctl create test-phone com.apple.CoreSimulator.SimDeviceType.iPhone-14-Pro-Max)" >> "$GITHUB_ENV"
+      # The simulator ignores the appearance that a test requests, so set it here and run in two passes.
       - name: UI tests
         run: |
-          xcodebuild test -project HeartsTracker.xcodeproj -scheme HeartsTracker \
-            -destination "id=$SIMULATOR" -resultBundlePath Result.xcresult CODE_SIGNING_ALLOWED=NO
+          xcrun simctl boot "$SIMULATOR"
+          xcrun simctl bootstatus "$SIMULATOR"
+          dark=HeartsTrackerUITests/LaunchTests/testTheAppOpensOnTheGamesScreenInDarkMode
+          run_tests() {
+            xcrun simctl ui "$SIMULATOR" appearance "$1"
+            xcodebuild test -project HeartsTracker.xcodeproj -scheme HeartsTracker \
+              -destination "id=$SIMULATOR" -parallel-testing-enabled NO \
+              -resultBundlePath "Result-$1.xcresult" CODE_SIGNING_ALLOWED=NO "$2"
+          }
+          run_tests light "-skip-testing:$dark"
+          run_tests dark "-only-testing:$dark"
       - name: Export screenshots
         if: success() || failure()
-        run: xcrun xcresulttool export attachments --path Result.xcresult --output-path screenshots
+        run: |
+          for bundle in Result-*.xcresult; do
+            xcrun xcresulttool export attachments --path "$bundle" --output-path "screenshots/${bundle%.xcresult}"
+          done
       - uses: actions/upload-artifact@v7
         if: success() || failure()
         with:
