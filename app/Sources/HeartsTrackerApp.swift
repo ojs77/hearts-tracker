@@ -1,8 +1,9 @@
+import HeartsCore
 import SwiftUI
 
 @main
 struct HeartsTrackerApp: App {
-    @State private var scorebook = Scorebook(folder: .forThisLaunch())
+    @State private var scorebook = Scorebook(folder: AppServices.folder, gameStore: AppServices.gameStore)
     @State private var navigator = Navigator()
 
     var body: some Scene {
@@ -13,6 +14,11 @@ struct HeartsTrackerApp: App {
                 .environment(navigator)
                 .tint(Theme.accent)
                 .task { await scorebook.load() }
+                .task {
+                    let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString")
+                    try? await AppServices.log.record(
+                        .appStarted(version: (version as? String).flatMap(AppVersion.init)))
+                }
         }
     }
 }

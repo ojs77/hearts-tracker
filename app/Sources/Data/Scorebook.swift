@@ -37,9 +37,10 @@ final class Scorebook {
     private let playerStore: PlayerStore
     private var lastWrite: Task<Void, Never>?
 
-    init(folder: DataFolder) {
+    /// - Parameter gameStore: The store of `DataFolder/games`, shared with the Backup screen.
+    init(folder: DataFolder, gameStore: GameStore) {
         self.folder = folder
-        gameStore = GameStore(directory: folder.games)
+        self.gameStore = gameStore
         playerStore = PlayerStore(url: folder.players)
     }
 
