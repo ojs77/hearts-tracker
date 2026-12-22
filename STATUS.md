@@ -63,3 +63,13 @@ The plan and design are in the owner's local `plans` folder (`2026-12-22-hearts-
 - The Account screen (Games toolbar) signs in, keeps the session token in the Keychain and confirms it. Sign out is local.
 - The repository secrets `GOOGLE_IOS_CLIENT_ID` and `API_BASE_URL` do not exist yet. Without them the screen says sign-in is not set up.
 - Open: deploy the test API, add the secrets, and prove sign-in on an iPhone after Sideloadly signs the app.
+
+## Task 3.1: games on the server
+
+- Built on branch `task/3.1-server-storage`, stacked on `task/1.5-app-sign-in`. Not merged.
+- D1 migration `0002`, upload and download routes, validation, versions and side versions. Contract: `api/README.md`.
+- 73 API tests and the type check pass in a `node:24` container.
+- The `ios` workflow now runs only for changes to `app/`, `HeartsCore/` and its own file. A change to `tools/` alone does not start it.
+- Choices: the download list holds every game (no change cursor). A repeat of any stored upload returns without a new version. A stale scorer number gives a side version also when the edit counter is lower. A player name with `@` is refused. The server never changes a known player.
+- Open for task 3.3: the phone needs a stored device ID, and must refuse `@` in names.
+- Open for task 3.4: version list, "Use this version", delete and restore, merge.

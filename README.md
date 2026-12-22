@@ -38,15 +38,7 @@ and signed-in GitHub users can download the files of a public repository's workf
 
 ## API
 
-A Cloudflare Worker and D1 database in `api/`. This is the test deployment.
-
-| Request | Reply |
-| --- | --- |
-| `POST /v1/session` with `{"idToken": "..."}` | `201` with `sessionToken` and `account` |
-| `GET /v1/account` with `Authorization: Bearer <sessionToken>` | `200` with `account` |
-
-A refused request gets `401`. An account is a provider and its subject. The email
-address is never stored or returned. Rate limits and account blocking do not exist yet.
+A Cloudflare Worker and D1 database in `api/`. This is the test deployment. The contract is in [`api/README.md`](api/README.md).
 
 ### Deploy the test API
 
