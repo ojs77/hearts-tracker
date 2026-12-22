@@ -73,7 +73,7 @@ The plan and design are in the owner's local `plans` folder (`2026-12-22-hearts-
 Simulation check (scripts of design section 7):
 
 - Settled ratings after 30 four-player games: strong 111, average 101, weak 87. A typical game moves a rating by 0.9 points, 99% by less than 4.6. The same simulated rounds through the Swift code give these figures.
-- Agreement with true skill, seed 21: rating 0.683, percentage method 0.694, win rate 0.492. The design gives 0.68, 0.69 and 0.44 to 0.49. The win rate is 0.002 above that range.
+- Agreement with true skill, seed 21: rating 0.683, percentage method 0.694, win rate 0.492. The design gives 0.68, 0.69 and 0.44 to 0.49. These agree to two decimal places. Only this one seed ran.
 - The agreement script also plays 3-player games, which the app does not permit. With 4 to 6 players only: rating 0.675, percentage method 0.674, win rate 0.476.
 - Largest `z` is 2.00 and each round sums to zero at 4, 5 and 6 players. Without the scaling rule, `z` reaches 2.24. Moon values match.
 - The scripts do not print the "23% to 26%" swing figure. A separate measurement gave 24.5% to 25.7% with moon rounds, and 22% to 24% without them at 4 to 6 players.
