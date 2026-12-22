@@ -1,0 +1,31 @@
+name: test
+
+# Push only: the merge commit that a pull_request run creates carries the author's identity.
+on: [push]
+
+permissions:
+  contents: read
+
+jobs:
+  privacy:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Test the check
+        run: python3 -m unittest discover -s tests
+        working-directory: tools
+      - name: Check for secrets and real names
+        run: python3 -m privacy_check .. --require-names
+        working-directory: tools
+        env:
+          BLOCKED_NAMES: ${{ secrets.BLOCKED_NAMES }}
+
+  core:
+    runs-on: ubuntu-24.04
+    container: swift:6.2-noble
+    steps:
+      - uses: actions/checkout@v5
+      - run: swift test
+        working-directory: HeartsCore
