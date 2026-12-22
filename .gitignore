@@ -3,3 +3,5 @@ __pycache__/
 .blocked-names
 .env
 .dev.vars
+app/*.xcodeproj/
+app/Generated/

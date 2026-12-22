@@ -1,0 +1,45 @@
+name: ios
+
+on: [push]
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Create a simulator of the test phone
+        run: |
+          echo "SIMULATOR=$(xcrun simctl create test-phone com.apple.CoreSimulator.SimDeviceType.iPhone-14-Pro-Max)" >> "$GITHUB_ENV"
+      - name: UI tests
+        run: |
+          xcodebuild test -project HeartsTracker.xcodeproj -scheme HeartsTracker \
+            -destination "id=$SIMULATOR" -resultBundlePath Result.xcresult CODE_SIGNING_ALLOWED=NO
+      - name: Export screenshots
+        if: success() || failure()
+        run: xcrun xcresulttool export attachments --path Result.xcresult --output-path screenshots
+      - uses: actions/upload-artifact@v7
+        if: success() || failure()
+        with:
+          name: screenshots
+          path: app/screenshots
+      - name: Build the unsigned app file
+        run: |
+          xcodebuild build -project HeartsTracker.xcodeproj -scheme HeartsTracker -configuration Release \
+            -destination "generic/platform=iOS" -derivedDataPath Build CODE_SIGNING_ALLOWED=NO
+          mkdir Payload
+          cp -R Build/Build/Products/Release-iphoneos/HeartsTracker.app Payload/
+          zip -qr HeartsTracker-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v7
+        with:
+          name: HeartsTracker-unsigned
+          path: app/HeartsTracker-unsigned.ipa
+          if-no-files-found: error
