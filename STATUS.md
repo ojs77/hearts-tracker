@@ -185,3 +185,31 @@ Open:
 - Open for the phone: a phone that had control ignores downloads, so it does not see a server correction or delete.
   See "What the phone must do" in `api/README.md`.
 - Deployed to the test Worker and test D1 (migration `0004`). Checked without a token: the game list is unchanged in form, and the new protected routes give 401. No signed-in request was made against the deployment. No administrator is set.
+
+## Task 3.4: corrections on the phone
+
+- Built on branch `task/3.4-corrections-app`, stacked on `task/3.3-sync`, with `task/3.4-corrections-api` merged in. Not merged.
+- `HeartsCore/Sources/HeartsCore/History` holds the changes to shared history (`GameHistory`) and the merge rules. The screens are in `app/Sources/History`.
+- Screens: "Correct or delete game" on a finished game, round correction with "Reopen the game" or "Count the result", delete, versions with "Use this version", deleted games with restore (Account), "This is me" (Account), merge and undo (player page), and notices for side versions and merged players in one game.
+- This section closes the open points of task 3.3 about the 3.4 screens, `merges` and the side version notice.
+- `swift test` passes in the container (51 XCTest tests and 58 Swift Testing tests).
+- UI tests `HistoryScreenTests` use a debug-only demo server in the app (sample `server`). It is not in a release build.
+
+Choices made here (change them if necessary):
+
+- A finished game with unsent edits is corrected on the phone, as before. After the upload, it is changed only on the server, also by the phone that scored it.
+- Each corrected round is sent at once. "Reopen" or "Count" is asked before the send.
+- A game that a correction or a used version puts in play again is controlled by this phone. Its other active games are paused.
+- Merged players count once in the statistics, the player lists and new games. Old games keep the names that played.
+- A game that both players of a merge played is marked. In that game, they count apart.
+- A merge is started on the page of the player who remains.
+- Merges are stored in the player file, so statistics work offline.
+- "Deleted games" shows to every signed-in person. The server refuses all but the owner.
+- The side version notice stays until the person taps "OK".
+
+Open and not verified:
+
+- Not tested on an iPhone or against the deployed Worker. The fake servers are not the Worker.
+- No UI test opens the versions, deleted games, link or merge buttons. `HeartsCore` tests cover their requests.
+- If the reply to a correction that reopens a game is lost, no phone controls the game until take-over (step 5).
+- "Use this version" on a game in play still does not reach the phone that controlled it.

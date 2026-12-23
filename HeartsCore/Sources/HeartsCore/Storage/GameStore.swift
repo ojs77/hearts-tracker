@@ -76,6 +76,29 @@ public actor GameStore {
         return true
     }
 
+    /// The server gave this phone a game that is in play again, after a change that it asked for.
+    func takeControl(
+        of game: Game, version: Int, scorerNumber: Int, editCounter: Int
+    ) throws {
+        var file = try load(game.id)
+        file.game = game
+        file.serverVersion = version
+        file.scorerNumber = scorerNumber
+        // The next save is then higher than the counter of the server.
+        file.editCounter = max(file.editCounter, editCounter)
+        file.confirmedEdit = file.editCounter
+        file.controlsGame = true
+        file.deletedOnServer = nil
+        try write(file, to: fileURL(for: game.id))
+    }
+
+    /// The person has read that the server kept an upload apart.
+    public func dismissKeptAside(_ id: UUID) throws {
+        var file = try load(id)
+        file.keptAside = nil
+        try write(file, to: fileURL(for: id))
+    }
+
     /// Hides a game that is deleted on the server. A game with unsent edits stays.
     /// - Returns: `true` when the game was hidden now.
     func hideDeleted(_ id: UUID) throws -> Bool {
@@ -90,8 +113,9 @@ public actor GameStore {
 
     /// The server has this edit. A later edit still waits.
     /// - Parameter version: The server version that holds the same game, if the current one does.
-    func markConfirmed(_ id: UUID, edit: Int, version: Int?) throws {
+    func markConfirmed(_ id: UUID, edit: Int, version: Int?, keptAside: Bool) throws {
         var file = try load(id)
+        if keptAside { file.keptAside = true }
         file.confirmedEdit = max(file.confirmedEdit, min(edit, file.editCounter))
         if let version { file.serverVersion = max(version, file.serverVersion ?? 0) }
         try write(file, to: fileURL(for: id))

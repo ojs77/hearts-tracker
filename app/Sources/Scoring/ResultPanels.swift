@@ -22,6 +22,10 @@ struct ResultPanel: View {
                 }
             }
             .buttonStyle(.wideQuiet)
+            if AppServices.history != nil && scorebook.isSettled(game.id) {
+                Button("Correct or delete game") { navigator.path.append(.manage(game.id)) }
+                    .frame(maxWidth: .infinity)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

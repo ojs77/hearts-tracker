@@ -19,10 +19,13 @@ struct ScoreView: View {
         let entry = canScore ? draft ?? RoundDraft(players: game.players) : nil
         return VStack(spacing: 0) {
             ScrollView {
-                ScoreTable(game: game, draft: entry) { player in
-                    var changed = entry
-                    changed?.select(player)
-                    draft = changed
+                VStack(spacing: 0) {
+                    GameNotices(game: game)
+                    ScoreTable(game: game, draft: entry) { player in
+                        var changed = entry
+                        changed?.select(player)
+                        draft = changed
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)

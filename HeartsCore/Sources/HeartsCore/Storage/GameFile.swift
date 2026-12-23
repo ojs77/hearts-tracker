@@ -6,7 +6,7 @@ public struct GameFile: Equatable, Sendable, Codable {
     public internal(set) var game: Game
     /// This phone controls the game. A download never changes such a game.
     public internal(set) var controlsGame: Bool
-    public let scorerNumber: Int
+    public internal(set) var scorerNumber: Int
     /// Increases on every save.
     public internal(set) var editCounter: Int
     /// The last edit that the server confirmed.
@@ -18,7 +18,16 @@ public struct GameFile: Equatable, Sendable, Codable {
     /// The game is deleted on the server. The file is kept, so that a restore can bring it back.
     public internal(set) var deletedOnServer: Bool?
 
+    /// The server kept an upload of this game apart, and the person has not read that yet.
+    public internal(set) var keptAside: Bool?
+
     public var isDeleted: Bool { deletedOnServer == true }
+
+    public var isKeptAside: Bool { keptAside == true }
+
+    /// The game is over and on the server, so it is changed there and no longer on this phone only.
+    /// A game that still needs the choice between reopen and count is not settled.
+    public var isSettled: Bool { game.status.isOver && !isWaitingForUpload && !game.needsEndDecision }
 
     public var isWaitingForUpload: Bool { editCounter > confirmedEdit }
 

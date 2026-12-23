@@ -4,9 +4,12 @@ public struct Statistics: Sendable {
     /// Oldest first.
     private let games: [CountedGame]
 
-    public init(games: [Game], filter: StatisticsFilter = StatisticsFilter()) {
+    public init(
+        games: [Game], filter: StatisticsFilter = StatisticsFilter(), merges: [PlayerMerge] = []
+    ) {
+        let map = MergeMap(merges)
         self.games = games.filter(filter.includes)
-            .compactMap(CountedGame.init)
+            .compactMap { CountedGame($0, merges: map) }
             .sorted { ($0.date, $0.id.uuidString) < ($1.date, $1.id.uuidString) }
     }
 

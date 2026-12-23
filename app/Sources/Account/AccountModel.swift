@@ -38,6 +38,22 @@ final class AccountModel {
         }
     }
 
+    /// "This is me". The signed-in state stays when the server refuses the link.
+    func link(_ player: PlayerID?) async {
+        problem = nil
+        do {
+            if let player {
+                state = .signedIn(try await session.link(player))
+            } else {
+                state = .signedIn(try await session.unlink())
+            }
+        } catch {
+            problem = error.localizedDescription
+            if !session.isSignedIn { state = .signedOut }
+            try? await log.record(.failed(.signIn, ErrorCode(error)))
+        }
+    }
+
     func signOut() {
         do {
             try session.signOut()
