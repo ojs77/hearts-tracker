@@ -1,6 +1,6 @@
 name: ios
 
-# Only the app and its library need the slow Mac job.
+# Only the app and its library need the slow Mac job. A change to tools/ alone does not start it.
 on:
   push:
     paths:
