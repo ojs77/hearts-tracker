@@ -28,15 +28,20 @@ struct ScorerHandover: Sendable {
         // "Keep scoring here" can have come while the request was on its way.
         let isStillWanted = (try? await games.load(id))?.handingOver == claim
         switch reply {
-        case .handedOver(let current):
-            await confirm(upload, current: current, keptAside: false)
-            guard isStillWanted else { return Outcome(state: .scoring) }
-            try? await games.releaseControl(id)
-            return Outcome(state: .watching(isLive: true, scorer: nil), passed: current)
-        case .saved(let current, let keptAside):
+        case .handedOver(let current, let keptAside):
             await confirm(upload, current: current, keptAside: keptAside)
-            try? await games.endHandover(id)
-            return Outcome(state: .scoring, keptAside: keptAside)
+            guard isStillWanted else { return Outcome(state: .scoring, keptAside: keptAside) }
+            try? await games.releaseControl(id)
+            return Outcome(state: .watching(isLive: true, scorer: nil), passed: current, keptAside: keptAside)
+        case .saved(let current, let keptAside, let lostControl):
+            await confirm(upload, current: current, keptAside: keptAside)
+            guard lostControl, isStillWanted else {
+                try? await games.endHandover(id)
+                return Outcome(state: .scoring, keptAside: keptAside)
+            }
+            // The phone wanted to give the game up, and the server has given it away already.
+            try? await games.releaseControl(id)
+            return Outcome(state: .watching(isLive: true, scorer: nil), keptAside: true)
         case .noClaim:
             try? await games.endHandover(id)
         case .rejected:

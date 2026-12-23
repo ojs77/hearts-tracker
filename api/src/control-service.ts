@@ -19,7 +19,10 @@ export type ControlState = Readonly<{
   claim: { id: string; playerId: string | null; yours: boolean } | null;
 }>;
 
-export type HandoverResult = UploadResult | Readonly<{ result: 'handedOver'; game: PublicGame }>;
+export type HandoverResult =
+  | UploadResult
+  /** `keptAside`: a repeat held more than the first send, and that is now a side version. */
+  | Readonly<{ result: 'handedOver'; game: PublicGame; keptAside?: true }>;
 
 const noClaim = () => new Refusal(409, 'no_claim');
 
@@ -85,7 +88,7 @@ export class ControlService {
       const stored = await this.existing(gameId);
       const claim = await this.claims.find(gameId);
       if (claim?.id === claimId && claim.granted && claim.deviceId !== upload.deviceId) {
-        return { result: 'handedOver', game: stored.current };
+        return this.repeated(upload, accountId);
       }
       const { control, current } = stored;
       if (upload.deviceId !== control.deviceId || upload.scorerNumber !== control.scorerNumber) return null;
@@ -98,6 +101,16 @@ export class ControlService {
       return { result: 'handedOver', game: (await this.existing(gameId)).current };
     });
     return result ?? this.uploads.save(upload, accountId);
+  }
+
+  /**
+   * The handover has happened. The phone can have saved more since the first send, so the
+   * upload is kept like any upload of a phone without control: nothing is discarded.
+   */
+  private async repeated(upload: Upload, accountId: string): Promise<HandoverResult> {
+    const saved = await this.uploads.save(upload, accountId);
+    const { current } = await this.existing(upload.game.id);
+    return { result: 'handedOver', game: current, ...(saved.result === 'sideVersion' && { keptAside: true }) };
   }
 
   /** A new version, so that every other writer of this game reads again. The scorer number goes up. */

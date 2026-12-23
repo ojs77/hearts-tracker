@@ -29,6 +29,23 @@ extension GameStore {
         }
     }
 
+    /// The server says that this phone has control, under a newer scorer number than the file has.
+    /// - Returns: `false` when the server's game has rounds that the file lacks, which a send
+    ///   under the new number would take from view.
+    func adopt(_ numbers: ScorerNumbers, for id: UUID, holding server: Game) throws -> Bool {
+        var file = try load(id)
+        guard numbers.scorerNumber > file.scorerNumber,
+            server.rounds.allSatisfy(file.game.rounds.contains)
+        else { return false }
+        file.controlsGame = true
+        file.scorerNumber = numbers.scorerNumber
+        // A new number, so that the server does not take this for a repeat.
+        file.editCounter = max(file.editCounter, numbers.editCounter) + 1
+        file.keptClaim = nil
+        try write(file, to: fileURL(for: id))
+        return true
+    }
+
     /// The server gave this phone the game. Rounds that are not uploaded are never replaced.
     /// - Returns: `false` when the file has such rounds.
     func takeControl(_ game: Game, version: Int, scorerNumber: Int, editCounter: Int) throws -> Bool {

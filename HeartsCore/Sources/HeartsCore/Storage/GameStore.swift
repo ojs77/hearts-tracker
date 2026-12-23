@@ -36,7 +36,8 @@ public actor GameStore {
     }
 
     /// Saves the game and increases its edit counter. The upload state in the file is kept.
-    /// A phone that changes a downloaded game controls its copy from then on.
+    /// A phone that resumes a paused copy controls it from then on. Any other change of a copy,
+    /// as from an editor that was still open, is uploaded and kept by the server but takes nothing.
     @discardableResult
     public func save(_ game: Game) throws -> GameFile {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -44,9 +45,8 @@ public actor GameStore {
         var file =
             FileManager.default.fileExists(atPath: url.path)
             ? try read(url) : GameFile(newGame: game)
+        if ScoringAccess.takesOver(from: file.game.status, to: game.status) { file.controlsGame = true }
         file.game = game
-        // Only a downloaded copy is taken over; other files keep what they say.
-        if file.serverVersion != nil { file.controlsGame = true }
         file.editCounter += 1
         try write(file, to: url)
         return file
@@ -128,7 +128,11 @@ public actor GameStore {
     /// - Parameter version: The server version that holds the same game, if the current one does.
     func markConfirmed(_ id: UUID, edit: Int, version: Int?, keptAside: Bool) throws {
         var file = try load(id)
-        if keptAside { file.keptAside = true }
+        if keptAside {
+            file.keptAside = true
+            // The file holds something that no current version holds, so the current one is news.
+            file.serverVersion = nil
+        }
         file.confirmedEdit = max(file.confirmedEdit, min(edit, file.editCounter))
         if let version { file.serverVersion = max(version, file.serverVersion ?? 0) }
         try write(file, to: fileURL(for: id))

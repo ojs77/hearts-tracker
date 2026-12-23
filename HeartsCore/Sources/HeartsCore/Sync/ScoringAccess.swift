@@ -11,6 +11,11 @@ public struct ScoringAccess: Equatable, Sendable {
         self.isSettled = isSettled
     }
 
+    /// A resume, which also works with no server, is the one change that takes over a copy.
+    public static func takesOver(from old: GameStatus, to new: GameStatus) -> Bool {
+        old == .paused && new == .active
+    }
+
     public var canScore: Bool { controlsGame }
     /// A finished game that is on the server is corrected there.
     public var canCorrect: Bool { controlsGame && !isSettled }

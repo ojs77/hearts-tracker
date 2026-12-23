@@ -109,16 +109,28 @@ public actor LiveEngine {
         return await follow(serverGameOf: file)
     }
 
-    /// Another phone controls the server's game. The copy here follows it only when nothing that
-    /// is on this phone would disappear from view.
+    /// Another phone controls the server's game. The copy here follows it as soon as the server
+    /// has everything of this phone, unless the person still scores here something that the
+    /// server's game does not show.
     private func follow(serverGameOf file: GameFile) async -> LiveReport {
         let id = file.game.id
-        guard let remote = try? await api.game(id), file.keptClaim == nil,
+        guard let remote = try? await api.game(id),
             let fresh = try? await games.load(id), !fresh.isWaitingForUpload,
-            fresh.game.rounds.allSatisfy(remote.game.game.rounds.contains),
+            !scoresApart(fresh, from: remote.game.game),
             (try? await games.releaseControl(id)) != nil
         else { return LiveReport(state: .keptApart) }
-        return await watch(fresh)
+        var report = await look(at: id)
+        // The file changed hands, so the screen reads it again, also with no new content.
+        if report.changes.games.isEmpty, let released = try? await games.load(id) {
+            report.changes.games = [released.game]
+        }
+        return report
+    }
+
+    /// Both games are still in play here and there, and the person wants this one.
+    private func scoresApart(_ file: GameFile, from server: Game) -> Bool {
+        guard file.game.status == .active, server.status.isInPlay else { return false }
+        return file.keptClaim != nil || !file.game.rounds.allSatisfy(server.rounds.contains)
     }
 
     private func sendHandover(_ id: UUID) async -> LiveReport {
@@ -139,6 +151,10 @@ public actor LiveEngine {
     private func watch(_ file: GameFile) async -> LiveReport {
         let id = file.game.id
         guard file.game.status.isInPlay else { return LiveReport(state: idle(id)) }
+        return await look(at: id)
+    }
+
+    private func look(at id: UUID) async -> LiveReport {
         let sight = await watcher.look(at: id)
         let scorer = sight.isLive ? await scorer(of: id) : scorers[id]?.player
         return LiveReport(state: .watching(isLive: sight.isLive, scorer: scorer), changes: sight.changes)

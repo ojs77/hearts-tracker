@@ -28,12 +28,13 @@ struct MergeMap {
         return current
     }
 
-    /// Who each player of a game counts as. When two of them count as one player, all stay
-    /// apart, because one person cannot sit twice in a game.
+    /// Who each player of a game counts as. Those who would count as one player stay apart,
+    /// because one person cannot sit twice in a game.
     func seats(_ players: [PlayerID]) -> [PlayerID: PlayerID] {
-        let survivors = players.map { survivor(of: $0) }
-        let isPossible = Set(survivors).count == players.count
+        let seated = players.map { (player: $0, survivor: survivor(of: $0)) }
+        let count = Dictionary(seated.map { ($0.survivor, 1) }, uniquingKeysWith: +)
         return Dictionary(
-            zip(players, isPossible ? survivors : players), uniquingKeysWith: { first, _ in first })
+            seated.map { ($0.player, count[$0.survivor] == 1 ? $0.survivor : $0.player) },
+            uniquingKeysWith: { first, _ in first })
     }
 }

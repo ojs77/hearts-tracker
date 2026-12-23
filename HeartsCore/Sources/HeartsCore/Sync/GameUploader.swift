@@ -48,6 +48,21 @@ struct GameUploader {
                     return .unreachable
                 }
                 switch reply {
+                case .oldNumber(let current, let numbers):
+                    if (try? await games.adopt(numbers, for: file.game.id, holding: current.game)) == true,
+                        let renumbered = try? await games.load(file.game.id)
+                    {
+                        file = renumbered
+                        continue
+                    }
+                    // Rounds are missing here, so the upload stays apart like any other.
+                    guard (try? await games.markConfirmed(
+                        file.game.id, edit: file.editCounter, version: nil, keptAside: true)) != nil,
+                        let saved = try? await games.load(file.game.id)
+                    else { return hold }
+                    file = saved
+                    if !changes.confirmed.contains(file.game.id) { changes.confirmed.append(file.game.id) }
+                    continue
                 case .saved(let current, let keptAside):
                     // Only the version with this same game counts as seen. A correction on the
                     // server must still look newer to the download.

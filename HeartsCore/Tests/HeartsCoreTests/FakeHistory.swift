@@ -61,6 +61,13 @@ extension FakeServer {
             }
             if isDeleted { return failure(409, "deleted") }
             if body.version != controls[id]!.version { return try conflict(id) }
+            let stored = current(UUID(uuidString: id)!)!
+            if stored.status == .active && controls[id]!.deviceID != body.deviceId {
+                return failure(409, "not_controller")
+            }
+            if !stored.rounds.isEmpty && stored.players != versions[index].game.players {
+                return answer(422, #"{"error":"invalid_game","reason":"players_fixed"}"#)
+            }
             return try change("used", id, to: versions[index].game, device: body.deviceId)
         case "corrections":
             if body.version != controls[id]!.version {

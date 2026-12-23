@@ -214,7 +214,7 @@ actor FakeServer: APITransport {
             $0.gameID == id && $0.deviceID == upload.deviceId && $0.scorerNumber == upload.scorerNumber
                 && $0.editCounter == upload.editCounter && $0.game == upload.game
         }
-        if let known { return try saved(known.side ? "sideVersion" : "unchanged", id, 200) }
+        if let known { return try saved(known.side ? "sideVersion" : "unchanged", id, 200, from: upload.deviceId) }
 
         let control = controls[id]
         var result = "created"
@@ -226,7 +226,7 @@ actor FakeServer: APITransport {
                 let old = current(upload.game.id)!
                 if !old.rounds.isEmpty, old.players != upload.game.players { return refusal("players_fixed") }
             } else {
-                return try saved("unchanged", id, 200)
+                return try saved("unchanged", id, 200, from: upload.deviceId)
             }
         }
         for player in upload.players where players[player.id.rawValue] == nil {
@@ -245,7 +245,7 @@ actor FakeServer: APITransport {
             controls[id]?.version = number
             controls[id]?.editCounter = upload.editCounter
         }
-        return try saved(result, id, result == "created" ? 201 : 200)
+        return try saved(result, id, result == "created" ? 201 : 200, from: upload.deviceId)
     }
 
     private func refusal(_ reason: String) -> APIResponse {
@@ -264,12 +264,14 @@ actor FakeServer: APITransport {
         return #"{"id":"\#(game.id.uuidString)","version":\#(control.version),"schemaVersion":1,"game":\#(try json(game))}"#
     }
 
-    private func saved(_ result: String, _ id: String, _ status: Int) throws -> APIResponse {
+    private func saved(_ result: String, _ id: String, _ status: Int, from device: String) throws -> APIResponse {
         let control = controls[id]!
         var game = try publicGame(id)
         game.removeLast()
         game += #","scorerNumber":\#(control.scorerNumber),"editCounter":\#(control.editCounter)}"#
-        return answer(status, #"{"result":"\#(result)","game":\#(game),"versionId":"v"}"#)
+        // Tells a controlling phone that its upload was kept aside only for an old scorer number.
+        let yours = result == "sideVersion" && control.deviceID == device ? #","controls":true"# : ""
+        return answer(status, #"{"result":"\#(result)","game":\#(game),"versionId":"v"\#(yours)}"#)
     }
 
     private func list() throws -> APIResponse {

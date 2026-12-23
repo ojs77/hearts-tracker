@@ -46,7 +46,9 @@ A new link replaces the earlier link of the account. Every change is recorded. P
 - The player records and the game are saved together or not at all.
 - The body is at most 256 KiB.
 
-The reply is `{"result", "game"}`, and for a side version also `"versionId"`.
+The reply is `{"result", "game"}`, and for a side version also `"versionId"`. A side version from the phone that
+has control also has `"controls": true`: only its scorer number is old, for example after a lost reply to a claim.
+The phone then takes the `scorerNumber` and sends again, if its game holds every round of the current game.
 `game` is the **current** game on the server: `{"id", "version", "schemaVersion", "scorerNumber", "editCounter", "game"}`.
 
 | `result` | Status | Meaning |
@@ -99,6 +101,8 @@ The same request sent again is harmless. It gives `"result": "unchanged"`, or th
   repeats the change, or selects "Use this version". Delete and use keep nothing on a conflict.
 - **Delete and correction** need a finished game (`finished`, `endedCounted` or `endedNoResult`).
 - **Use this version** works for every version in the list, side or earlier. A deleted game must be restored first.
+  For an `active` game, only the phone that controls it can ask (`409 not_controller`): take over first.
+  The players cannot change when a round exists (`422 players_fixed`).
 - **Game in play again:** a correction or a used version can give an `active` or `paused` game (reopen).
   Then `deviceId` is required, and that phone gets control: `control` is `{"scorerNumber", "editCounter"}`.
   Save the `scorerNumber`, and upload with a higher edit counter.
@@ -159,7 +163,9 @@ One phone scores a game. Another phone asks for it with these routes.
   `409 claim_pending` while it lives. A cancelled or old request cannot take the game.
 - **Scoring phone:** check `control` every 3 seconds. When `claim` is there, send the whole game to `handover`
   with its `claimId`. The server saves the game and passes control in one batch.
-- A repeat of a handover gives `handedOver` again. A phone that lost control gets `sideVersion`, so nothing is lost.
+- A repeat of a handover gives `handedOver` again. When it holds something that the first send did not, the server
+  keeps it as a side version and the reply has `"keptAside": true`. A phone that lost control gets `sideVersion`,
+  so nothing is lost.
 - `scorer.playerId` is the player of the scoring account, or `null`. It is not public.
 - Each change of control makes a new version and raises the scorer number.
 - `GET` and `DELETE` are not writes. `claim` and `handover` count as writes.
@@ -182,6 +188,7 @@ One phone scores a game. Another phone asks for it with these routes.
 | 409 | `later_merge` | Undo the later merge first. |
 | 409 | `version_conflict` | The game changed. `game` is the current game. |
 | 409 | `not_finished` | The game is in play. |
+| 409 | `not_controller` | Another phone scores this active game. |
 | 409 | `deleted` | The game is deleted. Restore it first. |
 | 403 | `not_admin` | Only the owner can do this. |
 | 422 | `invalid_request` | A link, merge or change request has a missing or wrong field. |
@@ -215,6 +222,7 @@ The server applies these limits:
 | Writes for all accounts for each UTC day | 3000 | `WRITE_LIMIT_TOTAL` |
 | Requests for one IP address in 60 seconds | 600 | `ratelimits` in `wrangler.jsonc` |
 
+A signed-in request also extends the idle time of its session, at most once a day and never for a blocked account.
 A write is a sign-in, an upload, a link, an unlink, or a `POST` of task 3.4, also when it changes nothing or is refused.
 The IP limit counts all requests. Cloudflare applies it for each location, so it is approximate.
 

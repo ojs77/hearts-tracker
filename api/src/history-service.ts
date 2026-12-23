@@ -80,7 +80,12 @@ export class HistoryService {
       if (stored.deleted) throw new Refusal(409, 'deleted');
       if (sameGame(chosen.game, stored.current.game)) return this.unchanged(gameId, deviceId);
       if (stored.current.version !== version) throw conflict(stored);
+      // Taking over is the one way to get control of a game in play.
+      if (stored.current.game.status === 'active' && stored.control.deviceId !== deviceId) {
+        throw new Refusal(409, 'not_controller');
+      }
       const { game, schemaVersion } = chosen;
+      await this.checkPlayers(stored, game);
       return this.change('used', stored, { kind: 'use', accountId, game, schemaVersion, deviceId });
     });
   }

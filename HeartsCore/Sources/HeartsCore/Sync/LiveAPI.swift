@@ -35,9 +35,10 @@ struct LiveAPI: Sendable {
     }
 
     enum HandoverReply {
-        case handedOver(RemoteGame?)
+        /// - keptAside: the server holds part of this upload as a side version.
+        case handedOver(RemoteGame?, keptAside: Bool)
         /// The server has the upload, but control did not pass in this request.
-        case saved(RemoteGame?, keptAside: Bool)
+        case saved(RemoteGame?, keptAside: Bool, lostControl: Bool)
         case noClaim
         /// This request can never go through as it is.
         case rejected
@@ -54,6 +55,8 @@ struct LiveAPI: Sendable {
         let result: String?
         let error: String?
         let control: Numbers?
+        let keptAside: Bool?
+        let controls: Bool?
     }
 
     private struct Current: Decodable {
@@ -121,9 +124,11 @@ struct LiveAPI: Sendable {
         let reply = decode(Reply.self, response)
         let current = decode(Current.self, response)?.game
         switch (response.status, reply?.result) {
-        case (200, "handedOver"): return .handedOver(current)
-        case (200, "accepted"), (200, "unchanged"): return .saved(current, keptAside: false)
-        case (200, "sideVersion"): return .saved(current, keptAside: true)
+        case (200, "handedOver"): return .handedOver(current, keptAside: reply?.keptAside == true)
+        case (200, "accepted"), (200, "unchanged"):
+            return .saved(current, keptAside: false, lostControl: false)
+        case (200, "sideVersion"):
+            return .saved(current, keptAside: true, lostControl: reply?.controls != true)
         case (401, _): return .unauthorized
         case (409, _) where reply?.error == "no_claim": return .noClaim
         case (403, _), (409, _), (413, _), (422, _), (429, _): return .rejected

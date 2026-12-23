@@ -87,7 +87,12 @@ extension FakeServer {
             let sent = try decoder.decode(Upload.self, from: request.body!)
             let handed = #"{"result":"handedOver","game":"#
             if let claim = claims[id], claim.id == claimID, claim.granted, claim.deviceID != sent.deviceId {
-                return answer(200, handed + (try publicGame(id)) + "}")
+                // What the first send did not hold is kept as a side version.
+                let saved = try upload(request)
+                guard saved.status == 200 else { return saved }
+                let isAside = String(decoding: saved.body, as: UTF8.self).contains(#""result":"sideVersion""#)
+                let aside = isAside ? #","keptAside":true"# : ""
+                return answer(200, handed + (try publicGame(id)) + aside + "}")
             }
             guard sent.deviceId == control.deviceID, sent.scorerNumber == control.scorerNumber else {
                 return try upload(request)

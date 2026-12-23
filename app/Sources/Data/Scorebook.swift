@@ -42,6 +42,8 @@ final class Scorebook {
     private var controlled: Set<Game.ID> = []
     /// Games that are over and on the server, so they are changed there.
     private var settled: Set<Game.ID> = []
+    /// Games that this phone is handing to another phone.
+    private(set) var handingOver: Set<Game.ID> = []
     /// Games with rounds that the server keeps apart, until the person has read that.
     private var keptAside: Set<Game.ID> = []
 
@@ -72,6 +74,7 @@ final class Scorebook {
         do {
             let library = try await gameStore.loadAll()
             controlled = Set(library.visible.filter(\.scoresHere).map(\.game.id))
+            handingOver = Set(library.visible.filter(\.isHandingOver).map(\.game.id))
             games = library.visible.map(\.game)
             settled = Set(library.visible.filter(\.isSettled).map(\.game.id))
             keptAside = Set(library.visible.filter(\.isKeptAside).map(\.game.id))
@@ -150,6 +153,7 @@ final class Scorebook {
         } else {
             controlled.remove(id)
         }
+        if file.isHandingOver && !file.isDeleted { handingOver.insert(id) } else { handingOver.remove(id) }
         if file.isSettled && !file.isDeleted { settled.insert(id) } else { settled.remove(id) }
         if file.isKeptAside && !file.isDeleted { keptAside.insert(id) } else { keptAside.remove(id) }
         if updated != games { games = updated }
@@ -210,12 +214,12 @@ final class Scorebook {
             failure = "This change is not possible now."
             return false
         }
-        // A change of a copy takes it over, as `GameStore.save` records.
-        controlled.insert(id)
+        // A resume takes over a copy, as `GameStore.save` records.
+        if ScoringAccess.takesOver(from: games[index].status, to: game.status) { controlled.insert(id) }
         settled.remove(id)
         games[index] = game
         save(game)
-        if game.status == .active { pauseGames(except: id) }
+        if game.status == .active && controlled.contains(id) { pauseGames(except: id) }
         return true
     }
 

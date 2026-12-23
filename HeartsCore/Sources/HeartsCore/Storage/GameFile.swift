@@ -27,6 +27,8 @@ public struct GameFile: Equatable, Sendable, Codable {
 
     public var scoresHere: Bool { controlsGame && handingOver == nil }
 
+    public var isHandingOver: Bool { handingOver != nil }
+
     public var isDeleted: Bool { deletedOnServer == true }
 
     public var isKeptAside: Bool { keptAside == true }

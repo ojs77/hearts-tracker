@@ -10,7 +10,8 @@ export type GameState = PublicGame & Readonly<{ scorerNumber: number; editCounte
 
 export type UploadResult = (
   | Readonly<{ result: 'created' | 'accepted' | 'unchanged'; game: GameState }>
-  | Readonly<{ result: 'sideVersion'; versionId: string; game: GameState }>
+  /** `controls`: this phone has control, so only its scorer number is old. */
+  | Readonly<{ result: 'sideVersion'; versionId: string; game: GameState; controls?: true }>
 ) &
   /** Present when the game is deleted. */
   Readonly<{ deleted?: true }>;
@@ -30,8 +31,9 @@ export class UploadService {
   async save(upload: Upload, accountId: string): Promise<UploadResult> {
     await this.checkPlayersAreKnown(upload);
     const saved = await retryOnTakenNumber(() => this.trySave(upload, accountId));
-    const { deleted } = (await this.games.find(upload.game.id))!;
-    return deleted ? { ...saved, deleted } : saved;
+    const { deleted, control } = (await this.games.find(upload.game.id))!;
+    const controls = saved.result === 'sideVersion' && control.deviceId === upload.deviceId;
+    return { ...saved, ...(controls && { controls }), ...(deleted && { deleted }) };
   }
 
   /** The limits of an accepted upload, for a handover. */

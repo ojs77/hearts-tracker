@@ -176,6 +176,7 @@ struct HistoryAPI: Sendable {
         case (403, "not_admin"): .notAdmin
         case (404, "unknown_player"): .unknownPlayer
         case (404, _): .notFound
+        case (409, "not_controller"): .notController
         case (409, "deleted"): .deleted
         case (409, "not_finished"): .notFinished
         case (409, "player_taken"): .playerTaken

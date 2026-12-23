@@ -32,11 +32,19 @@ extension Player {
 enum UploadReply {
     /// The server has the upload, as the current game or as a side version.
     case saved(current: RemoteGame?, keptAside: Bool)
+    /// Kept aside only because the server gave this phone the game anew and the reply was lost.
+    case oldNumber(current: RemoteGame, ScorerNumbers)
     case refused(reason: String)
     case unauthorized
     case blocked
     case limited(seconds: Int, allRequests: Bool)
     case fault
+}
+
+/// What the server holds for the controlling phone.
+struct ScorerNumbers: Decodable, Sendable {
+    let scorerNumber: Int
+    let editCounter: Int
 }
 
 /// One game of the public list.
@@ -98,11 +106,16 @@ struct SyncAPI: Sendable {
         let result: String?
         let error: String?
         let reason: String?
+        let controls: Bool?
     }
 
     /// The current game in the reply to an upload.
     private struct Current: Decodable {
         let game: RemoteGame
+    }
+
+    private struct Numbered: Decodable {
+        let game: ScorerNumbers
     }
 
     func upload(_ upload: GameUpload, token: String) async throws -> UploadReply {
@@ -122,9 +135,13 @@ struct SyncAPI: Sendable {
             guard Self.savedResults.contains(reply?.result ?? "") else { return .fault }
             let decoder = JSONDecoder()
             decoder.dateDecodingStrategy = .iso8601
-            return .saved(
-                current: (try? decoder.decode(Current.self, from: response.body))?.game,
-                keptAside: reply?.result == "sideVersion")
+            let current = (try? decoder.decode(Current.self, from: response.body))?.game
+            if reply?.controls == true, let current,
+                let numbers = (try? decoder.decode(Numbered.self, from: response.body))?.game
+            {
+                return .oldNumber(current: current, numbers)
+            }
+            return .saved(current: current, keptAside: reply?.result == "sideVersion")
         case (401, _): return .unauthorized
         case (403, "blocked"): return .blocked
         case (413, _): return .refused(reason: "too_large")

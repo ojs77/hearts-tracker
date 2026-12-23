@@ -10,6 +10,8 @@ public enum HistoryError: Error, Equatable, LocalizedError {
     case notUploaded
     /// Another change came first. The phone now has the current game.
     case changed
+    /// The game is in play, and another phone scores it.
+    case notController
     case deleted
     case notFinished
     case notAdmin
@@ -31,6 +33,7 @@ public enum HistoryError: Error, Equatable, LocalizedError {
         case .limited: "The server limit is reached. Try again later."
         case .notUploaded: "This game has edits that are not uploaded. Upload them first."
         case .changed: "The game changed. This is the new version. Make your change again."
+        case .notController: "Another phone scores this game. Take over scoring first."
         case .deleted: "This game is deleted."
         case .notFinished: "This game is still in play."
         case .notAdmin: "Only the owner can restore games."

@@ -253,3 +253,29 @@ Open and not verified:
 - "Use this version" on a game in play now reaches the scoring phone at its next live check, if the chosen version holds all rounds of that phone. If not, the phone scores on and says that its rounds are kept apart. This replaces the open points about it above.
 - A lost reply to a correction that reopens a game: "Take over scoring" should give the phone control again, because the server still names it. No test covers this.
 - Not tested on an iPhone, between two real phones, or against the deployed Worker with a sign-in.
+
+## Fixes after the acceptance review
+
+On branch `task/integration` (pull request 18). Each fault has a test that failed before the fix:
+`HeartsCore/Tests/HeartsCoreTests/AcceptanceTests.swift` and `api/test/acceptance.test.ts`.
+
+1. A handover sent again after a lost reply keeps newer saves as a side version. The reply has `keptAside`, and the app shows the notice.
+2. A phone that lost control follows the server after its own rounds are on the server. It does not follow while the person still scores an active copy that the server's game does not show, and that game is in play.
+3. After a lost reply to "Resume game", the upload reply says `controls`. The phone takes the new scorer number and sends again, if its game holds every round of the server's game.
+4. "Use this version" on an active game needs control. It cannot change the players after round 1.
+5. and 6. The app checks the open game and also its own active games and unfinished handovers (at most 3 games).
+7. A failed upload is tried again after 5, 30 and 120 seconds while the app is open.
+8. A merge of two players of one game stays apart only for those two. Other merges apply.
+9. A signed-in request writes its session row at most once a day, and never for a blocked account.
+
+Choices made here (change them if necessary):
+
+- A save of a copy takes control only when it resumes a paused game. A save from an editor that was open is uploaded and kept as a side version.
+- Fault 6 was read as: a handover that is left unfinished is completed or dropped also when its game is not open.
+
+Remaining risks:
+
+- A phone whose copy lacks server rounds does not take the new scorer number after a lost "Resume game" reply. Its uploads stay side versions, with the notice.
+- On a paused game, any signed-in phone can still choose a version with the same players and fewer rounds. All versions are kept.
+- A finished copy that the server kept apart is replaced by the server's game at the next download, not at the next live check.
+- Not tested on an iPhone or between two real phones. No UI test covers the checks of a second game.

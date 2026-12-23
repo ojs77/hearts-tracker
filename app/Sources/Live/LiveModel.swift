@@ -17,11 +17,20 @@ final class LiveModel {
         self.scorebook = scorebook
     }
 
-    /// Checks this game until the task is cancelled. A request for an earlier game is dropped.
-    func follow(_ id: Game.ID?) async {
-        if let followed, followed != id { await engine?.cancelTakeOver(followed) }
-        followed = id
-        guard let engine, let id else { return }
+    /// Checks these games until the task is cancelled. The first is the one in view, and a
+    /// request for an earlier one is dropped.
+    func follow(_ ids: [Game.ID]) async {
+        if let followed, followed != ids.first { await engine?.cancelTakeOver(followed) }
+        followed = ids.first
+        guard let engine else { return }
+        await withTaskGroup(of: Void.self) { group in
+            for id in ids {
+                group.addTask { await self.listen(to: id, of: engine) }
+            }
+        }
+    }
+
+    private func listen(to id: Game.ID, of engine: LiveEngine) async {
         for await report in engine.follow(id) {
             await show(report, of: id)
         }
