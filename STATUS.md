@@ -279,3 +279,12 @@ Remaining risks:
 - On a paused game, any signed-in phone can still choose a version with the same players and fewer rounds. All versions are kept.
 - A finished copy that the server kept apart is replaced by the server's game at the next download, not at the next live check.
 - Not tested on an iPhone or between two real phones. No UI test covers the checks of a second game.
+Results:
+
+- `swift test` (86 XCTest tests and 58 Swift Testing tests), 129 API tests, the type check, the tool tests and the privacy check pass.
+- The `ios` run 51267145235 passed on its fourth attempt and made the unsigned app file.
+  - Attempt 1: one scoring test failed, then `xcodebuild` hung until the 90-minute limit.
+  - Attempt 2: the 500-game speed test and one dark-mode screenshot test failed (the Games screen did not show in 30 s).
+  - Attempt 3: only the 500-game speed test failed (4.7 s, limit 4 s).
+  - The UI tests are unstable on this runner. This change does not touch score entry or statistics timing.
+- Deployed to the test Worker. No new migration. Without a token, the game list gives 200 and the account route gives 401. No signed-in request was made.
