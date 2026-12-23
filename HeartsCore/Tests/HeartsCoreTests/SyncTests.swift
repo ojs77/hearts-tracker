@@ -225,7 +225,7 @@ final class SyncCaseTests: XCTestCase {
         await server.goOffline()
         game = try await owner.addRound(game.id)
         await server.goOffline(false)
-        await server.merge(game.players[0])
+        await server.addMerge(game.players[0], into: game.players[1])
 
         let report = await owner.sync.sync(.networkReturned)
 
