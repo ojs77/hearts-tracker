@@ -21,7 +21,6 @@ final class SyncModel {
                 baseURL: $0.apiBaseURL, transport: URLSessionTransport(), tokens: KeychainSessionTokenStore(),
                 games: AppServices.gameStore, players: AppServices.playerStore, device: AppServices.deviceID)
         }
-        Self.keepDeviceIDOffBackups()
         scorebook.onGameSaved = { [weak self] in
             Task { await self?.run(.saved) }
         }
@@ -31,6 +30,8 @@ final class SyncModel {
         guard scorebook.isLoaded else { return }
         await count()
         guard let engine else { return }
+        // Not before the load: it makes the data folder, and sample data goes into a new folder only.
+        Self.keepDeviceIDOffBackups()
         let report = await engine.sync(trigger)
         await scorebook.apply(report.changes)
         await note(report.status)
