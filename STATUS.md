@@ -95,3 +95,4 @@ The plan and design are in the owner's local `plans` folder (`2026-12-22-hearts-
   The administrator is a database column that the owner sets by SQL. Version authors show as the linked player or nothing.
 - Open for the phone: a phone that had control ignores downloads, so it does not see a server correction or delete.
   See "What the phone must do" in `api/README.md`.
+- Deployed to the test Worker and test D1 (migration `0004`). Checked without a token: the game list is unchanged in form, and the new protected routes give 401. No signed-in request was made against the deployment. No administrator is set.
