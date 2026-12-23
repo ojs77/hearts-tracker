@@ -64,17 +64,25 @@ struct NoticedGames: View {
     @Environment(Navigator.self) private var navigator
 
     var body: some View {
-        ForEach(scorebook.games.filter { isNoticed($0) }) { game in
-            Button {
-                navigator.path = [.score(game.id)]
-            } label: {
-                Text(line(for: game))
-                    .font(.footnote)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(14)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
+        let noticed = scorebook.games.filter { isNoticed($0) }
+        if !noticed.isEmpty {
+            // Its own stack, because the game cards of the list below use the same game IDs.
+            VStack(spacing: 8) {
+                ForEach(noticed) { row($0) }
             }
+        }
+    }
+
+    private func row(_ game: Game) -> some View {
+        Button {
+            navigator.path = [.score(game.id)]
+        } label: {
+            Text(line(for: game))
+                .font(.footnote)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(14)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
         }
     }
 
@@ -84,6 +92,7 @@ struct NoticedGames: View {
 
     private func line(for game: Game) -> String {
         let reason = scorebook.isKeptAside(game.id) ? "Rounds kept apart" : "Merged players in one game"
-        return "\(reason): \(scorebook.names(of: game))"
+        let date = game.startedAt.formatted(.dateTime.day().month(.abbreviated))
+        return "\(reason), \(date): \(scorebook.names(of: game))"
     }
 }
