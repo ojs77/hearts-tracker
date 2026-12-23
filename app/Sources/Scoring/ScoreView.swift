@@ -15,7 +15,8 @@ struct ScoreView: View {
     }
 
     private func screen(for game: Game) -> some View {
-        let entry = game.status == .active ? draft ?? RoundDraft(players: game.players) : nil
+        let canScore = game.status == .active && scorebook.access(to: game).canScore
+        let entry = canScore ? draft ?? RoundDraft(players: game.players) : nil
         return VStack(spacing: 0) {
             ScrollView {
                 ScoreTable(game: game, draft: entry) { player in
@@ -46,13 +47,24 @@ struct ScoreView: View {
             ) { round in
                 if scorebook.change(game.id, { try $0.add(round) }) { draft = nil }
             }
-        } else if game.needsEndDecision {
+        } else if game.status == .active {
+            Text("Another phone scores this game.")
+                .font(.headline)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else if game.needsEndDecision && scorebook.access(to: game).canCorrect {
             EndDecisionPanel(game: game)
         } else if game.status == .paused {
-            Button("Resume game") {
-                scorebook.change(game.id) { try $0.resume() }
+            VStack(alignment: .leading, spacing: 12) {
+                if !scorebook.access(to: game).canScore {
+                    Text("Another phone started this game. Rounds that you add here are kept apart from its rounds.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                Button("Resume game") {
+                    scorebook.change(game.id) { try $0.resume() }
+                }
+                .buttonStyle(.wide)
             }
-            .buttonStyle(.wide)
         } else {
             ResultPanel(game: game)
         }
@@ -64,7 +76,7 @@ struct ScoreView: View {
             Button("Rounds") { navigator.path.append(.rounds(game.id)) }
         }
         ToolbarItem(placement: .topBarTrailing) {
-            if game.status == .active {
+            if game.status == .active && scorebook.access(to: game).canScore {
                 Button("Pause") {
                     if scorebook.change(game.id, { try $0.pause() }) { navigator.path = [] }
                 }

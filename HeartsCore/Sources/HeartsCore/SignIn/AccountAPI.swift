@@ -32,6 +32,8 @@ struct AccountAPI: Sendable {
             throw AccountError.unreachable
         }
         if response.status == 401 { throw refusal }
+        if response.status == 403 { throw AccountError.blocked }
+        if response.status == 429 { throw AccountError.limited }
         guard response.status == status else { throw AccountError.server(status: response.status) }
         do {
             return try JSONDecoder().decode(Reply.self, from: response.body)

@@ -4,21 +4,37 @@ import SwiftUI
 
 @main
 struct HeartsTrackerApp: App {
-    @State private var scorebook = Scorebook(
-        folder: AppServices.folder, gameStore: AppServices.gameStore, playerStore: AppServices.playerStore)
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var scorebook: Scorebook
+    @State private var sync: SyncModel
     @State private var navigator = Navigator()
     @State private var statistics = StatisticsModel()
+
+    init() {
+        let scorebook = Scorebook(
+            folder: AppServices.folder, gameStore: AppServices.gameStore, playerStore: AppServices.playerStore)
+        _scorebook = State(initialValue: scorebook)
+        _sync = State(initialValue: SyncModel(scorebook: scorebook))
+    }
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .modifier(ScreenStaysOnWhileScoring())
                 .environment(scorebook)
+                .environment(sync)
                 .environment(navigator)
                 .environment(statistics)
                 .tint(Theme.accent)
                 .onOpenURL { GIDSignIn.sharedInstance.handle($0) }
-                .task { await scorebook.load() }
+                .task {
+                    await scorebook.load()
+                    await sync.run(.appOpened)
+                }
+                .task { await sync.watchNetwork() }
+                .onChange(of: scenePhase) { before, _ in
+                    if before == .background { Task { await sync.run(.appOpened) } }
+                }
                 .task {
                     let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString")
                     try? await AppServices.log.record(

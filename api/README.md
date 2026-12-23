@@ -105,7 +105,7 @@ The server applies these limits:
 - Times in the form `2026-01-31T19:00:00Z`.
 - The controlling phone cannot change the players when the server holds a round.
 - A player ID has 1 to 64 letters, digits or hyphens. A name has 1 to 20 characters.
-  A name with `@` is refused, because names are public. `HeartsCore` does not refuse it yet.
+  A name with `@` is refused, because names are public. `HeartsCore` refuses it for new players.
 
 ## Limits and block
 

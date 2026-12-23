@@ -4,6 +4,7 @@ import SwiftUI
 /// The games on this phone: the active game, the paused games and the earlier games.
 struct GameList: View {
     @Environment(Scorebook.self) private var scorebook
+    @Environment(SyncModel.self) private var sync
 
     var body: some View {
         ScrollView {
@@ -20,6 +21,7 @@ struct GameList: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
         }
+        .refreshable { await sync.run(.refresh) }
     }
 
     private func games(with statuses: [GameStatus]) -> [Game] {
@@ -62,7 +64,13 @@ private struct ActiveGameCard: View {
             }
             TotalsGrid(
                 entries: game.players.map { (scorebook.name(of: $0), game.totals[$0, default: 0]) })
-            Button("Continue scoring") { navigator.path = [.score(game.id)] }
+            if !scorebook.access(to: game).canScore {
+                Text("Another phone scores this game.")
+                    .font(.footnote)
+            }
+            Button(scorebook.access(to: game).canScore ? "Continue scoring" : "View game") {
+                navigator.path = [.score(game.id)]
+            }
                 .buttonStyle(WideButtonStyle(fill: .white, ink: Theme.deepRed))
         }
         .foregroundStyle(.white)
@@ -84,7 +92,7 @@ private struct PausedGameRow: View {
     @Environment(Navigator.self) private var navigator
 
     var body: some View {
-        TappableRow(label: "Resume \(scorebook.names(of: game))", action: { resume() }) {
+        TappableRow(label: "\(verb) \(scorebook.names(of: game))", action: { resume() }) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(scorebook.names(of: game))
@@ -93,7 +101,7 @@ private struct PausedGameRow: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Text("Resume")
+                Text(verb)
                     .foregroundStyle(Theme.accent)
                     .accessibilityHidden(true)
             }
@@ -104,8 +112,14 @@ private struct PausedGameRow: View {
         game.updatedAt.formatted(.dateTime.day().month(.wide))
     }
 
+    /// A game of another phone opens first, so that a tap does not take it over.
+    private var isMine: Bool { scorebook.access(to: game).canScore }
+    private var verb: String { isMine ? "Resume" : "View" }
+
     private func resume() {
-        if scorebook.change(game.id, { try $0.resume() }) {
+        if !isMine {
+            navigator.path = [.score(game.id)]
+        } else if scorebook.change(game.id, { try $0.resume() }) {
             navigator.path = [.score(game.id)]
         }
     }
