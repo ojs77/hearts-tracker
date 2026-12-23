@@ -20,6 +20,9 @@ struct GameDownloader {
                     changes.games.append(remote.game)
                 }
             }
+            for id in data.deletedGameIDs where (try? await games.hideDeleted(id)) == true {
+                changes.removed.append(id)
+            }
         case .limited(let seconds):
             limits.wait(seconds: seconds, allRequests: true, from: now())
         case .fault:

@@ -6,6 +6,11 @@ public struct GameLibrary: Equatable, Sendable {
     public let unreadable: [UnreadableGameFile]
 }
 
+extension GameLibrary {
+    /// The games to show: all but those that are deleted on the server.
+    public var visible: [GameFile] { files.filter { !$0.isDeleted } }
+}
+
 public struct UnreadableGameFile: Equatable, Sendable {
     public let url: URL
     public let problem: GameFileProblem
@@ -47,8 +52,9 @@ public actor GameStore {
         return file
     }
 
-    /// Keeps a game from the server. It changes no game that this phone controls or that has
-    /// unsent edits, applies no older version and replaces no file that it cannot read.
+    /// Keeps a game from the server. It changes no game with unsent edits, applies no older version
+    /// and replaces no file that it cannot read. A game that this phone controls changes only when
+    /// it is over: then a higher version is a correction, and the phone gives up control.
     /// - Returns: `true` when the file changed.
     @discardableResult
     public func apply(download game: Game, version: Int) throws -> Bool {
@@ -56,9 +62,12 @@ public actor GameStore {
         let url = fileURL(for: game.id)
         var file = GameFile(downloaded: game, version: version)
         if FileManager.default.fileExists(atPath: url.path) {
-            guard var old = try? read(url), !old.controlsGame, !old.isWaitingForUpload,
-                version > old.serverVersion ?? 0
+            guard var old = try? read(url), !old.isWaitingForUpload,
+                old.isDeleted
+                    || version > old.serverVersion ?? 0 && (!old.controlsGame || old.game.status.isOver)
             else { return false }
+            old.controlsGame = false
+            old.deletedOnServer = nil
             old.game = game
             old.serverVersion = version
             file = old
@@ -67,10 +76,24 @@ public actor GameStore {
         return true
     }
 
+    /// Hides a game that is deleted on the server. A game with unsent edits stays.
+    /// - Returns: `true` when the game was hidden now.
+    func hideDeleted(_ id: UUID) throws -> Bool {
+        guard FileManager.default.fileExists(atPath: fileURL(for: id).path) else { return false }
+        var file = try load(id)
+        guard !file.isWaitingForUpload, !file.isDeleted else { return false }
+        file.deletedOnServer = true
+        file.controlsGame = false
+        try write(file, to: fileURL(for: id))
+        return true
+    }
+
     /// The server has this edit. A later edit still waits.
-    func markConfirmed(_ id: UUID, edit: Int) throws {
+    /// - Parameter version: The server version that holds the same game, if the current one does.
+    func markConfirmed(_ id: UUID, edit: Int, version: Int?) throws {
         var file = try load(id)
         file.confirmedEdit = max(file.confirmedEdit, min(edit, file.editCounter))
+        if let version { file.serverVersion = max(version, file.serverVersion ?? 0) }
         try write(file, to: fileURL(for: id))
     }
 

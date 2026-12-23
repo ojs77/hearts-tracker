@@ -11,10 +11,14 @@ public struct GameFile: Equatable, Sendable, Codable {
     public internal(set) var editCounter: Int
     /// The last edit that the server confirmed.
     public internal(set) var confirmedEdit: Int
-    /// The server version of a downloaded game. Optional, so that older files still load.
+    /// The newest server version whose game this file held. Optional, so that older files still load.
     public internal(set) var serverVersion: Int?
     /// The edit that the server refused. It is not sent again until the game changes.
     public internal(set) var refusedEdit: Int?
+    /// The game is deleted on the server. The file is kept, so that a restore can bring it back.
+    public internal(set) var deletedOnServer: Bool?
+
+    public var isDeleted: Bool { deletedOnServer == true }
 
     public var isWaitingForUpload: Bool { editCounter > confirmedEdit }
 

@@ -67,8 +67,8 @@ final class Scorebook {
         }
         do {
             let library = try await gameStore.loadAll()
-            controlled = Set(library.files.filter(\.controlsGame).map(\.game.id))
-            games = library.files.map(\.game)
+            controlled = Set(library.visible.filter(\.controlsGame).map(\.game.id))
+            games = library.visible.map(\.game)
             problems += library.unreadable.map { FileProblem(url: $0.url, problem: $0.problem) }
         } catch {
             failure = "The saved games cannot be listed. \(error.localizedDescription)"
@@ -85,19 +85,34 @@ final class Scorebook {
         ScoringAccess(controlsGame: controlled.contains(game.id), status: game.status)
     }
 
-    /// Shows what a sync brought. A game that this phone controls is never replaced.
-    func apply(_ changes: SyncChanges) {
-        var updated = games
-        for game in changes.games where !controlled.contains(game.id) {
-            if let index = updated.firstIndex(where: { $0.id == game.id }) {
-                updated[index] = game
-            } else {
-                updated.append(game)
-            }
-        }
-        if updated != games { games = updated.sorted { $0.startedAt > $1.startedAt } }
+    /// Shows what a sync brought. The store has decided what changed, so the files are read again.
+    func apply(_ changes: SyncChanges) async {
         var merged = roster
         if merged.merge(changes.players) { save(merged) }
+        for id in changes.games.map(\.id) + changes.removed {
+            await reload(id)
+        }
+    }
+
+    private func reload(_ id: Game.ID) async {
+        var before: Int
+        var file: GameFile?
+        // A change on the screen during the read is newer than the file. Then read again.
+        repeat {
+            await lastWrite?.value
+            before = revision
+            file = try? await gameStore.load(id)
+        } while before != revision
+        guard let file else { return }
+        var updated = games.filter { $0.id != id }
+        if !file.isDeleted { updated.append(file.game) }
+        updated.sort { $0.startedAt > $1.startedAt }
+        if file.controlsGame && !file.isDeleted {
+            controlled.insert(id)
+        } else {
+            controlled.remove(id)
+        }
+        if updated != games { games = updated }
     }
 
     func name(of id: PlayerID) -> String {

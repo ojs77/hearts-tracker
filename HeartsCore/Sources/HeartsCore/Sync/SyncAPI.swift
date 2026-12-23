@@ -29,9 +29,9 @@ extension Player {
 }
 
 /// What the server answered to an upload.
-enum UploadReply: Equatable {
+enum UploadReply {
     /// The server has the upload, as the current game or as a side version.
-    case saved
+    case saved(current: RemoteGame?)
     case refused(reason: String)
     case unauthorized
     case blocked
@@ -58,9 +58,10 @@ struct PublicData: Decodable {
 
     let games: [RemoteGame]
     let players: [Player]
+    let deletedGameIDs: [UUID]
 
     private enum CodingKeys: String, CodingKey {
-        case games, players
+        case games, players, deletedGameIds
     }
 
     init(from decoder: any Decoder) throws {
@@ -69,6 +70,9 @@ struct PublicData: Decodable {
             .filter { $0.schemaVersion == GameFile.currentSchemaVersion }
         players = try values.decode([Lossy<Player>].self, forKey: .players).compactMap(\.value)
             .filter { !$0.name.isEmpty && $0.name.count <= PlayerRoster.maximumNameLength }
+        // Absent when no game is deleted.
+        deletedGameIDs = (try values.decodeIfPresent([String].self, forKey: .deletedGameIds) ?? [])
+            .compactMap { UUID(uuidString: $0) }
     }
 }
 
@@ -92,6 +96,11 @@ struct SyncAPI: Sendable {
         let reason: String?
     }
 
+    /// The current game in the reply to an upload.
+    private struct Current: Decodable {
+        let game: RemoteGame
+    }
+
     func upload(_ upload: GameUpload, token: String) async throws -> UploadReply {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
@@ -106,7 +115,10 @@ struct SyncAPI: Sendable {
         switch (response.status, reply?.error) {
         case (200, _), (201, _):
             // A reply that is not from the API must not count as saved.
-            return Self.savedResults.contains(reply?.result ?? "") ? .saved : .fault
+            guard Self.savedResults.contains(reply?.result ?? "") else { return .fault }
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            return .saved(current: (try? decoder.decode(Current.self, from: response.body))?.game)
         case (401, _): return .unauthorized
         case (403, "blocked"): return .blocked
         case (413, _): return .refused(reason: "too_large")

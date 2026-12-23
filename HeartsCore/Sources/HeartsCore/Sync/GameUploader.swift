@@ -48,9 +48,13 @@ struct GameUploader {
                     return .unreachable
                 }
                 switch reply {
-                case .saved:
-                    guard (try? await games.markConfirmed(file.game.id, edit: file.editCounter)) != nil,
-                        let saved = try? await games.load(file.game.id)
+                case .saved(let current):
+                    // Only the version with this same game counts as seen. A correction on the
+                    // server must still look newer to the download.
+                    let version = current?.game == upload.game ? current?.version : nil
+                    let confirm: Void? = try? await games.markConfirmed(
+                        file.game.id, edit: file.editCounter, version: version)
+                    guard confirm != nil, let saved = try? await games.load(file.game.id)
                     else { return hold }
                     file = saved
                     continue

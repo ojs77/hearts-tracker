@@ -32,7 +32,7 @@ final class SyncModel {
         await count()
         guard let engine else { return }
         let report = await engine.sync(trigger)
-        scorebook.apply(report.changes)
+        await scorebook.apply(report.changes)
         await note(report.status)
         schedule(report.retryAt)
     }

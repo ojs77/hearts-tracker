@@ -59,6 +59,8 @@ public struct SyncStatus: Equatable, Sendable {
 /// What a sync brought to the phone. It is in the files already.
 public struct SyncChanges: Equatable, Sendable {
     public var games: [Game] = []
+    /// Games that are deleted on the server.
+    public var removed: [UUID] = []
     public var players: [Player] = []
 }
 

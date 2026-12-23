@@ -149,6 +149,7 @@ Open:
 - Built on branch `task/3.3-sync`, stacked on `task/4.2-statistics-screens`, with `task/3.2-sessions-limits` merged in. Not merged.
 - `HeartsCore/Sources/HeartsCore/Sync` makes every sync decision. The app (`app/Sources/Sync`) only starts a sync and shows the result.
 - Every sync case of the plan has a test with two simulated phones and a fake server that follows `api/README.md` (`SyncTests.swift`). Files of earlier builds load and upload (`OldFileTests`).
+- Corrections, delete and restore of task 3.4 reach the phone: a finished game with no unsent edit takes a higher server version and drops control; a game in `deletedGameIds` is hidden, and its file is kept.
 - Upload after each save, when the app opens, after sign-in and when the network returns. Download when the app opens, after sign-in, when the network returns and on pull to refresh.
 - Not tested: against the deployed Worker, on an iPhone, and the real network monitor. The fake server is not the Worker.
 
@@ -166,5 +167,7 @@ Choices made here (change them if necessary):
 Open:
 
 - Task 3.4 merge: the server must not rewrite the player IDs in the stored game documents, or its `players_fixed` check must know merges. Otherwise it refuses the next upload of a phone that was offline during the merge.
-- Task 3.4: corrections from a second phone, delete and restore, and "Use this version". Downloads do not remove games.
+- Task 3.4 phone screens (not built): corrections from a second phone, delete, restore, the version list and merge. After a reopen, the phone must save `control.scorerNumber` and take control. Downloads ignore `merges`, so statistics still count merged players apart.
+- A copy that was resumed and then finished is replaced when the server's game changes. Its rounds stay on the server as a side version.
+- "Use this version" on a game that is still in play does not reach the phone that controls it.
 - Nothing tells the user that a resumed copy became a side version.
