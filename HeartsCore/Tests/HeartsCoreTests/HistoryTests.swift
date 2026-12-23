@@ -164,6 +164,27 @@ final class HistoryTests: XCTestCase {
         XCTAssertEqual(file.game, second)
     }
 
+    func testAFinishedVersionReplacesTheGameThatThisPhoneStillPlays() async throws {
+        let server = FakeServer()
+        let phone = Phone(server)
+        let other = Phone(server, token: "session-2")
+        let game = try await phone.startGame(rounds: 1)
+        try await phone.change(game.id) { try $0.pause() }
+        _ = await phone.sync.sync(.saved)
+        _ = await other.sync.sync(.appOpened)
+        try await other.change(game.id) { try $0.resume() }
+        let finished = try await other.change(game.id) { try $0.end(countingResult: true) }
+        _ = await other.sync.sync(.saved)
+        let list = try await history(phone).versions(of: game.id)
+        let side = try XCTUnwrap(list.versions.first { $0.isSide })
+
+        try await history(phone).use(side, at: list.version)
+
+        let file = try await phone.file(game.id)
+        XCTAssertEqual(file.game, finished)
+        XCTAssertFalse(file.controlsGame)
+    }
+
     func testAGameWithUnsentEditsIsNotChangedOnTheServer() async throws {
         let server = FakeServer()
         let phone = Phone(server)

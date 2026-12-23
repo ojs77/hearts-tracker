@@ -76,20 +76,30 @@ public actor GameStore {
         return true
     }
 
-    /// The server gave this phone a game that is in play again, after a change that it asked for.
-    func takeControl(
-        of game: Game, version: Int, scorerNumber: Int, editCounter: Int
+    /// Keeps the game that the server answered to a change that the person asked for. Unlike a
+    /// download, it also replaces a game that this phone plays. A game with unsent edits stays.
+    /// - Parameter control: Set when this phone controls the game from now on.
+    func apply(
+        change game: Game, version: Int, control: (scorerNumber: Int, editCounter: Int)?
     ) throws {
-        var file = try load(game.id)
+        let url = fileURL(for: game.id)
+        var file = GameFile(downloaded: game, version: version)
+        if FileManager.default.fileExists(atPath: url.path) {
+            file = try read(url)
+            guard !file.isWaitingForUpload else { return }
+        }
         file.game = game
         file.serverVersion = version
-        file.scorerNumber = scorerNumber
-        // The next save is then higher than the counter of the server.
-        file.editCounter = max(file.editCounter, editCounter)
-        file.confirmedEdit = file.editCounter
-        file.controlsGame = true
+        file.controlsGame = control != nil
         file.deletedOnServer = nil
-        try write(file, to: fileURL(for: game.id))
+        if let control {
+            file.scorerNumber = control.scorerNumber
+            // The next save is then higher than the counter of the server.
+            file.editCounter = max(file.editCounter, control.editCounter)
+            file.confirmedEdit = file.editCounter
+        }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try write(file, to: url)
     }
 
     /// The person has read that the server kept an upload apart.

@@ -85,12 +85,9 @@ public actor GameHistory {
             try await keep(conflict.current)
             throw HistoryError.changed
         }
-        try await keep(reply.game)
-        if let control = reply.control {
-            try await games.takeControl(
-                of: reply.game.game, version: reply.game.version,
-                scorerNumber: control.scorerNumber, editCounter: control.editCounter)
-        }
+        try await games.apply(
+            change: reply.game.game, version: reply.game.version,
+            control: reply.control.map { ($0.scorerNumber, $0.editCounter) })
     }
 
     /// A change on the server must not pass over edits that only this phone has.
