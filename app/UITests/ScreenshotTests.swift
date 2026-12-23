@@ -50,8 +50,44 @@ final class ScreenshotTests: XCTestCase {
         screen.assertShown("Player A wins with 17")
         attach(screen, "result")
         screen.tap("Rounds")
-        screen.assertShown("Round 2")
+        XCTAssertTrue(screen.app.buttons["round-2"].waitForExistence(timeout: 10))
         attach(screen, "rounds")
+    }
+
+    func testStatisticsScreens() {
+        let screen = AppScreen()
+        screen.launch(sample: "statistics")
+        screen.tap("tab-leaderboard")
+        XCTAssertTrue(screen.app.buttons["Open Player A"].waitForExistence(timeout: 10))
+        attach(screen, "leaderboard")
+        screen.tap("tab-players")
+        XCTAssertTrue(screen.app.buttons["Open Player A"].waitForExistence(timeout: 10))
+        attach(screen, "players")
+        screen.tap("Open Player A")
+        screen.assertShown("Form, average of the last 10 games")
+        attach(screen, "player")
+        screen.app.swipeUp()
+        screen.assertShown("Best game")
+        attach(screen, "player-lower")
+    }
+
+    func testGameChart() {
+        let screen = AppScreen()
+        screen.launch(sample: "four")
+        screen.tap("Continue scoring")
+        screen.tap("Rounds")
+        screen.assertShown("Running total, lowest wins")
+        screen.assertShown("Bold shows who took the Queen of Spades.")
+        attach(screen, "game-chart")
+    }
+
+    func testGameChartWithSixPlayers() {
+        let screen = AppScreen()
+        screen.launch(sample: "six")
+        screen.tap("Continue scoring")
+        screen.tap("Rounds")
+        screen.assertShown("Running total, lowest wins")
+        attach(screen, "game-chart-6")
     }
 
     /// Every total, the leader and the Save button are on screen without scrolling.

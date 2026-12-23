@@ -7,13 +7,15 @@ struct HeartsTrackerApp: App {
     @State private var scorebook = Scorebook(
         folder: AppServices.folder, gameStore: AppServices.gameStore, playerStore: AppServices.playerStore)
     @State private var navigator = Navigator()
+    @State private var statistics = StatisticsModel()
 
     var body: some Scene {
         WindowGroup {
-            GamesView()
+            RootView()
                 .modifier(ScreenStaysOnWhileScoring())
                 .environment(scorebook)
                 .environment(navigator)
+                .environment(statistics)
                 .tint(Theme.accent)
                 .onOpenURL { GIDSignIn.sharedInstance.handle($0) }
                 .task { await scorebook.load() }

@@ -20,7 +20,8 @@
 
         private static func write(_ sample: String, to folder: DataFolder) async throws {
             var roster = PlayerRoster()
-            let players = try "ABCDEFGH".map { try roster.add(name: "Player \($0)").id }
+            let letters = sample == "large" ? "ABCDEFGHIJ" : "ABCDEFGH"
+            let players = try letters.map { try roster.add(name: "Player \($0)").id }
             try await PlayerStore(url: folder.players).save(roster)
 
             let games: [Game]
@@ -29,6 +30,8 @@
             case "six": games = [try sixPlayerGame(players)]
             case "finished", "damaged": games = [try finishedGame(players)]
             case "history": games = try history(players)
+            case "statistics": games = try SampleSeason(players: players).forStatistics(before: start)
+            case "large": games = try SampleSeason(players: players).large(before: start)
             default: games = []
             }
             let store = GameStore(directory: folder.games)
