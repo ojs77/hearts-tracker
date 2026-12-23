@@ -1,0 +1,53 @@
+import Foundation
+
+/// Keeps the phone and the server in step. Scoring never waits for it, and it works with the
+/// files only, so a stopped app continues where it was.
+public actor SyncEngine {
+    private let uploader: GameUploader
+    private let downloader: GameDownloader
+    private let games: GameStore
+    private let now: @Sendable () -> Date
+    private var state = GameUploader.State()
+    private var lastPass: Task<SyncReport, Never>?
+
+    public init(
+        baseURL: URL, transport: any APITransport, tokens: any SessionTokenStore,
+        games: GameStore, players: PlayerStore, device: DeviceIDStore,
+        now: @escaping @Sendable () -> Date = { Date() }
+    ) {
+        let api = SyncAPI(baseURL: baseURL, transport: transport)
+        uploader = GameUploader(
+            api: api, tokens: tokens, games: games, players: players, device: device, now: now)
+        downloader = GameDownloader(api: api, games: games, players: players, now: now)
+        self.games = games
+        self.now = now
+    }
+
+    /// Passes run one after the other, so each game has one upload at a time.
+    public func sync(_ trigger: SyncTrigger) async -> SyncReport {
+        let previous = lastPass
+        let pass = Task {
+            _ = await previous?.value
+            return await self.run(trigger)
+        }
+        lastPass = pass
+        return await pass.value
+    }
+
+    private func run(_ trigger: SyncTrigger) async -> SyncReport {
+        state.limits.begin(trigger)
+        // A copy, because an actor's own property cannot be passed into an async call.
+        var current = state
+        let hold = await uploader.run(&current)
+        var changes = SyncChanges()
+        if trigger.downloads && hold != .unreachable {
+            changes = await downloader.run(&current.limits)
+        }
+        state = current
+
+        let unsent = (try? await games.loadAll().unsent) ?? []
+        let status = SyncStatus(
+            waiting: unsent.count, refused: unsent.filter { current.isRefused($0) }.count, hold: hold)
+        return SyncReport(status: status, changes: changes, retryAt: current.limits.uploadsWaitUntil(now()))
+    }
+}

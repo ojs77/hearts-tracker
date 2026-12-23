@@ -4,15 +4,21 @@ public struct GameFile: Equatable, Sendable, Codable {
 
     public let schemaVersion: Int
     public internal(set) var game: Game
-    /// This phone controls the game.
-    public let controlsGame: Bool
+    /// This phone controls the game. A download never changes such a game.
+    public internal(set) var controlsGame: Bool
     public let scorerNumber: Int
     /// Increases on every save.
     public internal(set) var editCounter: Int
     /// The last edit that the server confirmed.
-    public let confirmedEdit: Int
+    public internal(set) var confirmedEdit: Int
+    /// The server version of a downloaded game. Optional, so that older files still load.
+    public internal(set) var serverVersion: Int?
+    /// The edit that the server refused. It is not sent again until the game changes.
+    public internal(set) var refusedEdit: Int?
 
     public var isWaitingForUpload: Bool { editCounter > confirmedEdit }
+
+    public var isRefused: Bool { isWaitingForUpload && refusedEdit == editCounter }
 
     /// The file of a game that was started on this phone and has not been saved.
     init(newGame game: Game) {
@@ -22,5 +28,12 @@ public struct GameFile: Equatable, Sendable, Codable {
         scorerNumber = 0
         editCounter = 0
         confirmedEdit = 0
+    }
+
+    /// The copy of a game that another phone controls. The scorer number is never public.
+    init(downloaded game: Game, version: Int) {
+        self.init(newGame: game)
+        controlsGame = false
+        serverVersion = version
     }
 }

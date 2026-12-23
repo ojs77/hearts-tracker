@@ -31,6 +31,7 @@ public actor GameStore {
     }
 
     /// Saves the game and increases its edit counter. The upload state in the file is kept.
+    /// A phone that changes a downloaded game controls its copy from then on.
     @discardableResult
     public func save(_ game: Game) throws -> GameFile {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -39,9 +40,49 @@ public actor GameStore {
             FileManager.default.fileExists(atPath: url.path)
             ? try read(url) : GameFile(newGame: game)
         file.game = game
+        // Only a downloaded copy is taken over; other files keep what they say.
+        if file.serverVersion != nil { file.controlsGame = true }
         file.editCounter += 1
-        try writer.write(coder.encode(file), to: url)
+        try write(file, to: url)
         return file
+    }
+
+    /// Keeps a game from the server. It changes no game that this phone controls or that has
+    /// unsent edits, applies no older version and replaces no file that it cannot read.
+    /// - Returns: `true` when the file changed.
+    @discardableResult
+    public func apply(download game: Game, version: Int) throws -> Bool {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let url = fileURL(for: game.id)
+        var file = GameFile(downloaded: game, version: version)
+        if FileManager.default.fileExists(atPath: url.path) {
+            guard var old = try? read(url), !old.controlsGame, !old.isWaitingForUpload,
+                version > old.serverVersion ?? 0
+            else { return false }
+            old.game = game
+            old.serverVersion = version
+            file = old
+        }
+        try write(file, to: url)
+        return true
+    }
+
+    /// The server has this edit. A later edit still waits.
+    func markConfirmed(_ id: UUID, edit: Int) throws {
+        var file = try load(id)
+        file.confirmedEdit = max(file.confirmedEdit, min(edit, file.editCounter))
+        try write(file, to: fileURL(for: id))
+    }
+
+    /// The server can never save this edit.
+    func markRefused(_ id: UUID, edit: Int) throws {
+        var file = try load(id)
+        file.refusedEdit = edit
+        try write(file, to: fileURL(for: id))
+    }
+
+    private func write(_ file: GameFile, to url: URL) throws {
+        try writer.write(coder.encode(file), to: url)
     }
 
     public func load(_ id: UUID) throws -> GameFile {

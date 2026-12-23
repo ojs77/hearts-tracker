@@ -125,6 +125,7 @@ struct NewGameView: View {
         case .emptyName?: "Type a name."
         case .nameTooLong?: "Use at most \(PlayerRoster.maximumNameLength) characters."
         case .duplicateName?: "This name is in the list."
+        case .nameHasAtSign?: "Names are public. Do not use \"@\"."
         case .tooManyRegulars?:
             "The list is full. It holds \(PlayerRoster.maximumRegulars) players. Remove one first."
         case nil: "The player cannot be added."

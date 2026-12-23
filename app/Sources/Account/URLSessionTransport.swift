@@ -12,6 +12,8 @@ struct URLSessionTransport: APITransport {
         urlRequest.httpBody = request.body
         let (body, response) = try await session.data(for: urlRequest)
         guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-        return APIResponse(status: response.statusCode, body: body)
+        var headers: [String: String] = [:]
+        for (name, value) in response.allHeaderFields { headers["\(name)"] = "\(value)" }
+        return APIResponse(status: response.statusCode, body: body, headers: headers)
     }
 }
