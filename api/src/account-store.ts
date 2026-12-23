@@ -35,6 +35,11 @@ export class AccountStore {
     return row && toAccount(row);
   }
 
+  async isAdministrator(id: string): Promise<boolean> {
+    const row = await this.db.prepare('SELECT 1 FROM accounts WHERE id = ? AND is_admin = 1').bind(id).first();
+    return row !== null;
+  }
+
   async isBlocked(id: string): Promise<boolean> {
     const row = await this.db.prepare('SELECT 1 FROM accounts WHERE id = ? AND blocked_at_ms IS NOT NULL').bind(id).first();
     return row !== null;

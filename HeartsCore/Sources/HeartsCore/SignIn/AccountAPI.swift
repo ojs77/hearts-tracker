@@ -22,6 +22,23 @@ struct AccountAPI: Sendable {
         return reply.account
     }
 
+    func link(_ player: PlayerID, sessionToken: String) async throws -> Account {
+        try await linkRequest("PUT", body: try JSONEncoder().encode(["playerId": player.rawValue]), sessionToken)
+    }
+
+    func unlink(sessionToken: String) async throws -> Account {
+        try await linkRequest("DELETE", body: nil, sessionToken)
+    }
+
+    private func linkRequest(_ method: String, body: Data?, _ sessionToken: String) async throws -> Account {
+        let request = APIRequest(
+            method: method, url: baseURL.appending(path: "v1/account/player"),
+            headers: ["Authorization": "Bearer \(sessionToken)", "Content-Type": "application/json"],
+            body: body)
+        let reply: AccountReply = try await send(request, expecting: 200, refusal: .sessionEnded)
+        return reply.account
+    }
+
     private func send<Reply: Decodable>(
         _ request: APIRequest, expecting status: Int, refusal: AccountError
     ) async throws -> Reply {
@@ -34,6 +51,8 @@ struct AccountAPI: Sendable {
         if response.status == 401 { throw refusal }
         if response.status == 403 { throw AccountError.blocked }
         if response.status == 429 { throw AccountError.limited }
+        if response.status == 409 { throw AccountError.playerTaken }
+        if response.status == 404 { throw AccountError.unknownPlayer }
         guard response.status == status else { throw AccountError.server(status: response.status) }
         do {
             return try JSONDecoder().decode(Reply.self, from: response.body)

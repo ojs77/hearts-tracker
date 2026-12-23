@@ -51,6 +51,9 @@ private struct AccountSections: View {
         } footer: {
             Text("Scoring works without sign-in.")
         }
+        if case .signedIn(let account) = model.state {
+            PlayerLinkSection(model: model, account: account)
+        }
         if let problem = model.problem {
             Section {
                 Text(problem)

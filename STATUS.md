@@ -172,3 +172,45 @@ Open:
 - A copy that was resumed and then finished is replaced when the server's game changes. Its rounds stay on the server as a side version.
 - "Use this version" on a game that is still in play does not reach the phone that controls it.
 - Nothing tells the user that a resumed copy became a side version.
+
+## Task 3.4: corrections, delete, restore, versions, merge (server part)
+
+- Built on branch `task/3.4-corrections-api`, stacked on `task/3.2-sessions-limits`. Not merged.
+- Migration `0004` and the routes in `api/README.md`. The phone part is not built.
+- 110 API tests and the type check pass in a `node:24` container.
+- Choices: every server change raises the scorer number, so a late upload is a side version. A conflicting correction
+  is kept as a side version. Only finished games can be corrected or deleted. "Use this version" works for every
+  version. A merge stores a mapping only; games keep their player IDs. A merge of two linked players is refused.
+  The administrator is a database column that the owner sets by SQL. Version authors show as the linked player or nothing.
+- Open for the phone: a phone that had control ignores downloads, so it does not see a server correction or delete.
+  See "What the phone must do" in `api/README.md`.
+- Deployed to the test Worker and test D1 (migration `0004`). Checked without a token: the game list is unchanged in form, and the new protected routes give 401. No signed-in request was made against the deployment. No administrator is set.
+
+## Task 3.4: corrections on the phone
+
+- Built on branch `task/3.4-corrections-app`, stacked on `task/3.3-sync`, with `task/3.4-corrections-api` merged in. Not merged.
+- `HeartsCore/Sources/HeartsCore/History` holds the changes to shared history (`GameHistory`) and the merge rules. The screens are in `app/Sources/History`.
+- Screens: "Correct or delete game" on a finished game, round correction with "Reopen the game" or "Count the result", delete, versions with "Use this version", deleted games with restore (Account), "This is me" (Account), merge and undo (player page), and notices for side versions and merged players in one game.
+- This section closes the open points of task 3.3 about the 3.4 screens, `merges` and the side version notice.
+- `swift test` passes in the container (52 XCTest tests and 58 Swift Testing tests).
+- The `ios` run 51241658879 passed with the UI tests and made the unsigned app file.
+- UI tests `HistoryScreenTests` use a debug-only demo server in the app (sample `server`). It is not in a release build.
+
+Choices made here (change them if necessary):
+
+- A finished game with unsent edits is corrected on the phone, as before. After the upload, it is changed only on the server, also by the phone that scored it.
+- Each corrected round is sent at once. "Reopen" or "Count" is asked before the send.
+- A game that a correction or a used version puts in play again is controlled by this phone. Its other active games are paused.
+- Merged players count once in the statistics, the player lists and new games. Old games keep the names that played.
+- A game that both players of a merge played is marked. In that game, they count apart.
+- A merge is started on the page of the player who remains.
+- Merges are stored in the player file, so statistics work offline.
+- "Deleted games" shows to every signed-in person. The server refuses all but the owner.
+- The side version notice stays until the person taps "OK".
+
+Open and not verified:
+
+- Not tested on an iPhone or against the deployed Worker. The fake servers are not the Worker.
+- No UI test opens the versions, deleted games, link or merge buttons. `HeartsCore` tests cover their requests.
+- If the reply to a correction that reopens a game is lost, no phone controls the game until take-over (step 5).
+- "Use this version" on a game in play still does not reach the phone that controlled it.

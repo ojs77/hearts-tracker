@@ -27,7 +27,7 @@ struct PlayersView: View {
     }
 
     private var players: [Player] {
-        scorebook.roster.players.sorted {
+        scorebook.roster.unmerged.sorted {
             $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }
     }

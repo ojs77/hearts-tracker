@@ -1,6 +1,7 @@
 /** The HTTP side of "This is me". */
 import type { AccountStore } from './account-store';
 import type { Gatekeeper } from './gatekeeper';
+import type { MergeStore } from './merge-store';
 import type { PlayerLinkStore } from './player-link-store';
 import type { PlayerStore } from './player-store';
 import { Refusal } from './refusal';
@@ -26,12 +27,14 @@ export class PlayerLinkRoutes {
     private readonly links: PlayerLinkStore,
     private readonly players: PlayerStore,
     private readonly accounts: AccountStore,
+    private readonly merges: MergeStore,
   ) {}
 
   async link(request: Request): Promise<Response> {
     const accountId = await this.gatekeeper.writer(request);
     const playerId = await readPlayerId(request);
     if ((await this.players.find([playerId])).length === 0) throw new Refusal(404, 'unknown_player');
+    if (await this.merges.isMerged(playerId)) throw new Refusal(409, 'player_merged');
     await this.links.link(accountId, playerId);
     return this.account(accountId);
   }

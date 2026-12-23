@@ -29,13 +29,23 @@
             case "four": games = [try fourPlayerGame(players)]
             case "six": games = [try sixPlayerGame(players)]
             case "finished", "damaged": games = [try finishedGame(players)]
-            case "history": games = try history(players)
+            case "history", "merged": games = try history(players)
+            case "server": games = []
             case "statistics": games = try SampleSeason(players: players).forStatistics(before: start)
             case "large": games = try SampleSeason(players: players).large(before: start)
             default: games = []
             }
             let store = GameStore(directory: folder.games)
             for game in games { try await store.save(game) }
+            // Players A and B played in one game, so the merge is marked.
+            if sample == "merged" {
+                roster.add(PlayerMerge(id: "sample", from: players[1], into: players[0]))
+                try await PlayerStore(url: folder.players).save(roster)
+            }
+            // A finished game that is on the server, as a download leaves it.
+            if sample == "server" {
+                try await store.apply(download: finishedGame(players), version: 1)
+            }
             // A game that another phone is scoring, as a download leaves it.
             if sample == "shared" {
                 try await store.apply(download: fourPlayerGame(players), version: 1)
