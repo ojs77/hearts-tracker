@@ -104,7 +104,7 @@ public actor GameStore {
         try write(file, to: fileURL(for: id))
     }
 
-    private func write(_ file: GameFile, to url: URL) throws {
+    func write(_ file: GameFile, to url: URL) throws {
         try writer.write(coder.encode(file), to: url)
     }
 
@@ -133,7 +133,7 @@ public actor GameStore {
             unreadable: unreadable.sorted { $0.url.lastPathComponent < $1.url.lastPathComponent })
     }
 
-    private func read(_ url: URL) throws(GameFileProblem) -> GameFile {
+    func read(_ url: URL) throws(GameFileProblem) -> GameFile {
         guard let data = try? Data(contentsOf: url) else { throw .damaged }
         let file = try coder.decode(data)
         // A copy under another name would show one game twice and would never be saved to.

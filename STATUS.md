@@ -172,3 +172,43 @@ Open:
 - A copy that was resumed and then finished is replaced when the server's game changes. Its rounds stay on the server as a side version.
 - "Use this version" on a game that is still in play does not reach the phone that controls it.
 - Nothing tells the user that a resumed copy became a side version.
+
+## Task 3.4: corrections, delete, restore, versions, merge (server part)
+
+- Built on branch `task/3.4-corrections-api`, stacked on `task/3.2-sessions-limits`. Not merged.
+- Migration `0004` and the routes in `api/README.md`. The phone part is not built.
+- 110 API tests and the type check pass in a `node:24` container.
+- Choices: every server change raises the scorer number, so a late upload is a side version. A conflicting correction
+  is kept as a side version. Only finished games can be corrected or deleted. "Use this version" works for every
+  version. A merge stores a mapping only; games keep their player IDs. A merge of two linked players is refused.
+  The administrator is a database column that the owner sets by SQL. Version authors show as the linked player or nothing.
+- Open for the phone: a phone that had control ignores downloads, so it does not see a server correction or delete.
+  See "What the phone must do" in `api/README.md`.
+- Deployed to the test Worker and test D1 (migration `0004`). Checked without a token: the game list is unchanged in form, and the new protected routes give 401. No signed-in request was made against the deployment. No administrator is set.
+
+## Tasks 5.1 and 5.2: live view and take-over
+
+- Built on branch `task/5-live-and-takeover`, stacked on `task/3.3-sync`, with `task/3.4-corrections-api` merged in. Not merged.
+- Server: migration `0005` and the claim, control and handover routes in `api/README.md`.
+- Phone: `HeartsCore/Sources/HeartsCore/Sync` (`LiveEngine` and its parts) decides; `app/Sources/Live` shows it.
+- The open game is checked every 3 seconds. A test with the real interval shows a new round on a second simulated phone within 5 seconds.
+- Tests cover a normal handover, a locked scorer, a lost request and a lost reply during the handover, an app restart during it, "Keep scoring here", and paused-game claim. No round is lost in these cases.
+- Pull request 17. The `ios` run 51231648047 passed on its second attempt and made the unsigned app file. The first attempt failed only in the speed test of 500 games (Leaderboard 9.5 s, limit 4 s). This branch does not change the statistics.
+- Deployed to the test Worker and test D1 (migration `0005`). Checked without a token: the game list gives 200, and the new routes give 401. No signed-in request was made.
+- Not tested: on an iPhone, between two real phones, against the deployed Worker with a sign-in, and the handover screens in the simulator (the simulator build has no server).
+
+Choices made here (change them if necessary):
+
+- A request to take over lives for 15 seconds without a check. Only one phone can ask at a time.
+- After 6 seconds the asking phone says "Ask <name> to unlock their phone". The name shows only if the scorer's account is linked to a player.
+- The scorer's phone does not ask the user before it hands over.
+- The scorer's phone answers while the app is in front: for the open game, or else for the active game that it controls.
+- A claim or a handover is a version of kind `upload` in the version list.
+- A phone leaves control only if the server's game holds all the rounds that the phone has. If not, it scores on and says that its rounds are kept apart.
+- A take-over is refused while the phone has rounds of that game that are not uploaded.
+- A scorer's phone that a correction or a claim made obsolete finds this out when it opens the game, or when the app opens.
+
+Open:
+
+- A round that is added during the moment of a handover request is uploaded as a side version.
+- A game that was taken over but never opened again stays with that phone until another phone takes it over, and that phone must be awake.

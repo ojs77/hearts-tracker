@@ -1,5 +1,5 @@
-/// What this phone may do with a game. Until take-over exists, a copy of a game that another
-/// phone controls can only be resumed while it is paused; the server keeps both sets of rounds.
+/// What this phone may do with a game. A copy of a game that another phone controls is view only
+/// until this phone takes it over. A paused copy can also be resumed with no server.
 public struct ScoringAccess: Equatable, Sendable {
     private let controlsGame: Bool
     private let status: GameStatus

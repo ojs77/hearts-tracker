@@ -31,23 +31,28 @@ actor FakeServer: APITransport {
 
     struct Control {
         var version: Int
-        let deviceID: String
+        var deviceID: String
         var scorerNumber: Int
         var editCounter: Int
     }
 
     private var deleted: Set<String> = []
 
-    private(set) var versions: [Version] = []
-    private var controls: [String: Control] = [:]
-    private(set) var players: [String: Player] = [:]
+    // Claim and take-over (`LiveSupport.swift`).
+    var claims: [String: FakeClaim] = [:]
+    var seconds: TimeInterval = 0
+    var cuts: [String: Bool] = [:]
+
+    var versions: [Version] = []
+    var controls: [String: Control] = [:]
+    var players: [String: Player] = [:]
     /// Players that a merge removed. Uploads that name them are still accepted.
     private var merged: Set<String> = []
     private(set) var requests: [APIRequest] = []
 
     var sessions: Set<String> = ["session-1", "session-2"]
     private var blocked = false
-    private var offline = false
+    var offline = false
     private var lostReplies = 0
     private var fault: (status: Int, body: String, headers: [String: String])?
     private var faultingGame: String?
@@ -137,6 +142,7 @@ actor FakeServer: APITransport {
     func send(_ request: APIRequest) async throws -> APIResponse {
         requests.append(request)
         if offline { throw URLError(.notConnectedToInternet) }
+        if let reply = try live(request) { return reply }
         let reply: APIResponse
         if request.method == "GET", request.url.path.hasSuffix("/v1/games") {
             reply = try list()
@@ -156,15 +162,15 @@ actor FakeServer: APITransport {
         return reply
     }
 
-    private func answer(_ status: Int, _ body: String, _ headers: [String: String] = [:]) -> APIResponse {
+    func answer(_ status: Int, _ body: String, _ headers: [String: String] = [:]) -> APIResponse {
         APIResponse(status: status, body: Data(body.utf8), headers: headers)
     }
 
-    private func latest(_ id: String) -> Int {
+    func latest(_ id: String) -> Int {
         versions.filter { $0.gameID == id }.map(\.number).max() ?? 0
     }
 
-    private struct Upload: Decodable {
+    struct Upload: Decodable {
         let deviceId: String
         let scorerNumber: Int
         let editCounter: Int
@@ -173,7 +179,7 @@ actor FakeServer: APITransport {
         let players: [Player]
     }
 
-    private func upload(_ request: APIRequest) throws -> APIResponse {
+    func upload(_ request: APIRequest) throws -> APIResponse {
         guard let token = request.headers["Authorization"]?.dropFirst("Bearer ".count),
             sessions.contains(String(token))
         else { return answer(401, #"{"error":"unauthorized"}"#) }
@@ -242,13 +248,13 @@ actor FakeServer: APITransport {
         answer(422, #"{"error":"invalid_game","reason":"\#(reason)"}"#)
     }
 
-    private func json<Value: Encodable>(_ value: Value) throws -> String {
+    func json<Value: Encodable>(_ value: Value) throws -> String {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         return String(decoding: try encoder.encode(value), as: UTF8.self)
     }
 
-    private func publicGame(_ id: String) throws -> String {
+    func publicGame(_ id: String) throws -> String {
         let control = controls[id]!
         let game = versions.first { $0.gameID == id && $0.number == control.version }!.game
         return #"{"id":"\#(game.id.uuidString)","version":\#(control.version),"schemaVersion":1,"game":\#(try json(game))}"#
@@ -282,6 +288,7 @@ struct Phone {
     let players: PlayerStore
     let device: DeviceIDStore
     let sync: SyncEngine
+    let live: LiveEngine
 
     init(
         _ server: FakeServer, folder: URL? = nil, token: String? = "session-1", clock: TestClock = TestClock()
@@ -296,6 +303,9 @@ struct Phone {
         players = PlayerStore(url: folder.appendingPathComponent("players.json"))
         device = DeviceIDStore(url: folder.appendingPathComponent("device-id"))
         sync = SyncEngine(
+            baseURL: URL(string: "https://api.example.com")!, transport: server, tokens: tokens,
+            games: games, players: players, device: device, now: { clock.time })
+        live = LiveEngine(
             baseURL: URL(string: "https://api.example.com")!, transport: server, tokens: tokens,
             games: games, players: players, device: device, now: { clock.time })
     }

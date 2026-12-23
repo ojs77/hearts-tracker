@@ -3,18 +3,17 @@ import { InvalidUpload, type Upload } from './game';
 import type { GameStore, PublicGame, StoredGame } from './game-store';
 import type { PlayerStore } from './player-store';
 import { decide } from './upload-rules';
+import { retryOnTakenNumber } from './version-numbers';
 
 /** The current game, with what only the uploading phone needs. */
 export type GameState = PublicGame & Readonly<{ scorerNumber: number; editCounter: number }>;
 
-export type UploadResult =
+export type UploadResult = (
   | Readonly<{ result: 'created' | 'accepted' | 'unchanged'; game: GameState }>
-  | Readonly<{ result: 'sideVersion'; versionId: string; game: GameState }>;
-
-/** Each try loses only to an upload that was saved, so a few tries are enough. */
-const MAX_TRIES = 5;
-
-const isTakenNumber = (error: unknown) => String(error).includes('UNIQUE constraint failed');
+  | Readonly<{ result: 'sideVersion'; versionId: string; game: GameState }>
+) &
+  /** Present when the game is deleted. */
+  Readonly<{ deleted?: true }>;
 
 function checkPlayersAreFixed(stored: StoredGame, upload: Upload): void {
   const { rounds, players } = stored.current.game;
@@ -30,14 +29,20 @@ export class UploadService {
 
   async save(upload: Upload, accountId: string): Promise<UploadResult> {
     await this.checkPlayersAreKnown(upload);
-    for (let attempt = 1; ; attempt++) {
-      try {
-        return await this.trySave(upload, accountId);
-      } catch (error) {
-        // Another upload was saved between the read and the write. Read again.
-        if (attempt === MAX_TRIES || !isTakenNumber(error)) throw error;
-      }
-    }
+    const saved = await retryOnTakenNumber(() => this.trySave(upload, accountId));
+    const { deleted } = (await this.games.find(upload.game.id))!;
+    return deleted ? { ...saved, deleted } : saved;
+  }
+
+  /** The limits of an accepted upload, for a handover. */
+  async check(upload: Upload, stored: StoredGame): Promise<void> {
+    await this.checkPlayersAreKnown(upload);
+    checkPlayersAreFixed(stored, upload);
+  }
+
+  /** The last version of the scoring phone, with its new players. */
+  handoverVersion(upload: Upload, accountId: string, number: number): D1PreparedStatement[] {
+    return [...this.players.insertions(upload.players, accountId), ...this.games.upload(upload, accountId, number)];
   }
 
   private async checkPlayersAreKnown(upload: Upload): Promise<void> {
