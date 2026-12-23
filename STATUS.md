@@ -48,7 +48,7 @@ The plan and design are in the owner's local `plans` folder (`2026-12-22-hearts-
 - Limits chosen here: a name has at most 20 characters, and two regular players cannot have the same name.
 - A removed player keeps the name in old games. Player names are in `players.json`.
 - A start or a resume pauses any other active game.
-- Open: the game export holds player IDs only. Add the player records to `GameExport`, or a restore loses the names.
+- The game export holds all player records, also removed players (branch `task/2.3-backup-names`). If the player file cannot be read, the export holds its bytes. So the export file contains names: do not put it in this repository.
 - Open: players cannot be changed after a game starts. Before round 1, end it with "No result" and start again.
 - Not tested on an iPhone: the screen stays on, the share sheet, and one-hand use.
 - Not built: the tab bar (Leaderboard and Players are step 4) and the "games to upload" line on Games (the Backup screen shows the count).

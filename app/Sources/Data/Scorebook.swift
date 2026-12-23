@@ -37,11 +37,11 @@ final class Scorebook {
     private let playerStore: PlayerStore
     private var lastWrite: Task<Void, Never>?
 
-    /// - Parameter gameStore: The store of `DataFolder/games`, shared with the Backup screen.
-    init(folder: DataFolder, gameStore: GameStore) {
+    /// The stores of `DataFolder` are shared with the Backup screen.
+    init(folder: DataFolder, gameStore: GameStore, playerStore: PlayerStore) {
         self.folder = folder
         self.gameStore = gameStore
-        playerStore = PlayerStore(url: folder.players)
+        self.playerStore = playerStore
     }
 
     func load() async {
