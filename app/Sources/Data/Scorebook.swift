@@ -67,7 +67,7 @@ final class Scorebook {
         }
         do {
             let library = try await gameStore.loadAll()
-            controlled = Set(library.visible.filter(\.controlsGame).map(\.game.id))
+            controlled = Set(library.visible.filter(\.scoresHere).map(\.game.id))
             games = library.visible.map(\.game)
             problems += library.unreadable.map { FileProblem(url: $0.url, problem: $0.problem) }
         } catch {
@@ -90,11 +90,12 @@ final class Scorebook {
         var merged = roster
         if merged.merge(changes.players) { save(merged) }
         for id in changes.games.map(\.id) + changes.removed {
-            await reload(id)
+            await refresh(id)
         }
     }
 
-    private func reload(_ id: Game.ID) async {
+    /// Reads one game and its control again from its file.
+    func refresh(_ id: Game.ID) async {
         var before: Int
         var file: GameFile?
         // A change on the screen during the read is newer than the file. Then read again.
@@ -107,7 +108,7 @@ final class Scorebook {
         var updated = games.filter { $0.id != id }
         if !file.isDeleted { updated.append(file.game) }
         updated.sort { $0.startedAt > $1.startedAt }
-        if file.controlsGame && !file.isDeleted {
+        if file.scoresHere && !file.isDeleted {
             controlled.insert(id)
         } else {
             controlled.remove(id)

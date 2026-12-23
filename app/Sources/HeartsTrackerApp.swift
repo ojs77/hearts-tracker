@@ -7,6 +7,7 @@ struct HeartsTrackerApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @State private var scorebook: Scorebook
     @State private var sync: SyncModel
+    @State private var live: LiveModel
     @State private var navigator = Navigator()
     @State private var statistics = StatisticsModel()
 
@@ -15,12 +16,15 @@ struct HeartsTrackerApp: App {
             folder: AppServices.folder, gameStore: AppServices.gameStore, playerStore: AppServices.playerStore)
         _scorebook = State(initialValue: scorebook)
         _sync = State(initialValue: SyncModel(scorebook: scorebook))
+        _live = State(initialValue: LiveModel(scorebook: scorebook))
     }
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .modifier(ScreenStaysOnWhileScoring())
+                .modifier(FollowsLiveGame())
+                .environment(live)
                 .environment(scorebook)
                 .environment(sync)
                 .environment(navigator)

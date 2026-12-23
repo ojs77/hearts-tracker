@@ -34,6 +34,10 @@ final class SyncModel {
         Self.keepDeviceIDOffBackups()
         let report = await engine.sync(trigger)
         await scorebook.apply(report.changes)
+        // The public list does not say who scores, so a claim of a paused game is checked here.
+        if trigger != .saved && trigger != .retry, let live = AppServices.live {
+            await scorebook.apply(live.reconcile())
+        }
         await note(report.status)
         schedule(report.retryAt)
     }
