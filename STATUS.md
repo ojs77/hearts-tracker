@@ -192,7 +192,8 @@ Open:
 - `HeartsCore/Sources/HeartsCore/History` holds the changes to shared history (`GameHistory`) and the merge rules. The screens are in `app/Sources/History`.
 - Screens: "Correct or delete game" on a finished game, round correction with "Reopen the game" or "Count the result", delete, versions with "Use this version", deleted games with restore (Account), "This is me" (Account), merge and undo (player page), and notices for side versions and merged players in one game.
 - This section closes the open points of task 3.3 about the 3.4 screens, `merges` and the side version notice.
-- `swift test` passes in the container (51 XCTest tests and 58 Swift Testing tests).
+- `swift test` passes in the container (52 XCTest tests and 58 Swift Testing tests).
+- The `ios` run 51241658879 passed with the UI tests and made the unsigned app file.
 - UI tests `HistoryScreenTests` use a debug-only demo server in the app (sample `server`). It is not in a release build.
 
 Choices made here (change them if necessary):
