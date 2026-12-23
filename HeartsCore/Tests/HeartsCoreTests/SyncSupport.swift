@@ -32,9 +32,11 @@ actor FakeServer: APITransport {
     struct Control {
         var version: Int
         let deviceID: String
-        let scorerNumber: Int
+        var scorerNumber: Int
         var editCounter: Int
     }
+
+    private var deleted: Set<String> = []
 
     private(set) var versions: [Version] = []
     private var controls: [String: Control] = [:]
@@ -86,6 +88,23 @@ actor FakeServer: APITransport {
                 gameID: id, number: number, side: false, deviceID: "server-device", scorerNumber: 0,
                 editCounter: 0, game: game))
         controls[id]?.version = number
+    }
+
+    /// Task 3.4: a correction is a new current version and takes control from the scorer.
+    func correct(_ game: Game) {
+        replaceCurrent(game)
+        controls[game.id.uuidString.lowercased()]?.scorerNumber += 1
+    }
+
+    /// Task 3.4: delete and restore are versions too.
+    func delete(_ id: UUID) {
+        correct(current(id)!)
+        deleted.insert(id.uuidString.lowercased())
+    }
+
+    func restore(_ id: UUID) {
+        deleted.remove(id.uuidString.lowercased())
+        correct(current(id)!)
     }
 
     // MARK: Questions
@@ -244,10 +263,12 @@ actor FakeServer: APITransport {
     }
 
     private func list() throws -> APIResponse {
-        let games = try controls.keys.sorted().map { try publicGame($0) } + extraRecords
+        let games = try controls.keys.sorted().filter { !deleted.contains($0) }.map { try publicGame($0) }
+            + extraRecords
+        let gone = deleted.isEmpty ? "" : #","deletedGameIds":["\#(deleted.sorted().joined(separator: #"",""#))"]"#
         let records = try players.values.sorted { $0.id.rawValue < $1.id.rawValue }.map { try json($0) }
         return answer(
-            200, #"{"games":[\#(games.joined(separator: ","))],"players":[\#(records.joined(separator: ","))]}"#)
+            200, #"{"games":[\#(games.joined(separator: ","))],"players":[\#(records.joined(separator: ","))]\#(gone)}"#)
     }
 }
 
