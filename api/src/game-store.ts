@@ -88,9 +88,35 @@ export class GameStore {
     ];
   }
 
+  /** The version of an upload, without a change of the game row. */
+  upload(upload: Upload, accountId: string, number: number): D1PreparedStatement[] {
+    return [this.version(crypto.randomUUID(), upload, accountId, number, false)];
+  }
+
   /** A version that is kept but not shown. */
   sideVersion(id: string, upload: Upload, accountId: string, number: number): D1PreparedStatement[] {
     return [this.version(id, upload, accountId, number, true)];
+  }
+
+  /** The present game again, under a new number. */
+  copy(stored: StoredGame, accountId: string, number: number): D1PreparedStatement[] {
+    const { game, schemaVersion } = stored.current;
+    return [
+      this.db
+        .prepare(`INSERT INTO game_versions (id, game_id, number, side, account_id, device_id, scorer_number,
+            edit_counter, schema_version, document, created_at_ms)
+          VALUES (?, ?, ?, 0, ?, '', 0, 0, ?, ?, ?)`)
+        .bind(crypto.randomUUID(), game.id.toLowerCase(), number, accountId, schemaVersion, JSON.stringify(game),
+          this.now()),
+    ];
+  }
+
+  /** Gives the game to another phone. An upload from the old scorer is a side version from then on. */
+  passControl(gameId: string, number: number, deviceId: string): D1PreparedStatement {
+    return this.db
+      .prepare(`UPDATE games SET version = ?, device_id = ?, scorer_number = scorer_number + 1, edit_counter = 0
+        WHERE id = ?`)
+      .bind(number, deviceId, gameId.toLowerCase());
   }
 
   private version(id: string, upload: Upload, accountId: string, number: number, side: boolean): D1PreparedStatement {

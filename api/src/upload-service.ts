@@ -34,6 +34,17 @@ export class UploadService {
     return deleted ? { ...saved, deleted } : saved;
   }
 
+  /** The limits of an accepted upload, for a handover. */
+  async check(upload: Upload, stored: StoredGame): Promise<void> {
+    await this.checkPlayersAreKnown(upload);
+    checkPlayersAreFixed(stored, upload);
+  }
+
+  /** The last version of the scoring phone, with its new players. */
+  handoverVersion(upload: Upload, accountId: string, number: number): D1PreparedStatement[] {
+    return [...this.players.insertions(upload.players, accountId), ...this.games.upload(upload, accountId, number)];
+  }
+
   private async checkPlayersAreKnown(upload: Upload): Promise<void> {
     const sent = new Set(upload.players.map((player) => player.id));
     const unsent = upload.game.players.filter((id) => !sent.has(id));

@@ -1,4 +1,7 @@
 import { AccountStore } from './account-store';
+import { ClaimStore } from './claim-store';
+import { ControlRoutes } from './control-routes';
+import { ControlService } from './control-service';
 import { Authenticator } from './authenticator';
 import { GameRoutes } from './game-routes';
 import { GameStore } from './game-store';
@@ -48,7 +51,10 @@ async function route(request: Request, env: Env): Promise<Response> {
   const gameStore = new GameStore(env.DB);
   const players = new PlayerStore(env.DB);
   const merges = new MergeStore(env.DB);
-  const games = new GameRoutes(gatekeeper, new UploadService(env.DB, gameStore, players), gameStore, players, merges);
+  const uploads = new UploadService(env.DB, gameStore, players);
+  const games = new GameRoutes(gatekeeper, uploads, gameStore, players, merges);
+  const claims = new ClaimStore(env.DB);
+  const control = new ControlRoutes(gatekeeper, new ControlService(env.DB, gameStore, claims, uploads));
   const links = new PlayerLinkRoutes(gatekeeper, new PlayerLinkStore(env.DB), players, accounts, merges);
   const historyStore = new HistoryStore(env.DB);
   const historyService = new HistoryService(gameStore, historyStore, players);
@@ -73,6 +79,16 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (last === 'corrections') return history.correct(request, changedId);
     if (last === 'delete') return history.delete(request, changedId);
     if (last === 'restore') return history.restore(request, changedId);
+  }
+  const [, controlled, part] =
+    route.match(/^(?:GET|POST|DELETE) \/v1\/games\/([0-9a-fA-F-]{36})\/(control|claim|handover)$/) ?? [];
+  if (controlled) {
+    const call = `${request.method} ${part}`;
+    if (call === 'GET control') return control.state(request, controlled);
+    if (call === 'POST claim') return control.claim(request, controlled);
+    if (call === 'DELETE claim') return control.cancel(request, controlled);
+    if (call === 'POST handover') return control.handOver(request, controlled);
+    return notFound();
   }
   const [, usedGameId, versionId] =
     route.match(/^POST \/v1\/games\/([0-9a-fA-F-]{36})\/versions\/([0-9a-fA-F-]{36})\/use$/) ?? [];

@@ -141,6 +141,35 @@ that had control. For a finished game with no unsent edit, the phone must apply 
 It must also remove, or hide, a game in `deletedGameIds` when it has no unsent edit.
 Do not copy `scorerNumber` from the reply to an upload into the game file.
 
+## Claim and take-over (signed in)
+
+One phone scores a game. Another phone asks for it with these routes.
+
+| Request | Reply |
+| --- | --- |
+| `POST /v1/games/{gameId}/claim` with `{"deviceId"}` | `200 {"result": "granted", "game", "control"}` or `{"result": "waiting", "game", "claim": {"id"}}` |
+| `GET /v1/games/{gameId}/control?deviceId=...` | `200 {"controls", "status", "version", "scorer": {"playerId"}, "claim"}` |
+| `DELETE /v1/games/{gameId}/claim?deviceId=...` | `200 {"result": "cancelled" or "unchanged"}` |
+| `POST /v1/games/{gameId}/handover` with an upload body and `claimId` | `200 {"result": "handedOver", "game"}`, or an upload reply with `"sideVersion"` |
+
+- **Paused game:** a claim gives it at once. **Active game:** the claim waits for the scoring phone.
+- `control` is `{"scorerNumber", "editCounter"}`. Only the reply to a claim has it. A repeat of the claim gives it again.
+- `claim` in a control reply is `null` or `{"id", "playerId", "yours"}`: the request that waits.
+- A request lives for 15 seconds. The asking phone keeps it alive with `GET .../control`. Another phone gets
+  `409 claim_pending` while it lives. A cancelled or old request cannot take the game.
+- **Scoring phone:** check `control` every 3 seconds. When `claim` is there, send the whole game to `handover`
+  with its `claimId`. The server saves the game and passes control in one batch.
+- A repeat of a handover gives `handedOver` again. A phone that lost control gets `sideVersion`, so nothing is lost.
+- `scorer.playerId` is the player of the scoring account, or `null`. It is not public.
+- A claim or a handover makes a new version and, when control changes, raises the scorer number.
+- `GET` and `DELETE` are not writes. `claim` and `handover` count as writes.
+
+| Status | `error` | When |
+| --- | --- | --- |
+| 409 | `claim_pending` | Another phone asks for the game now. |
+| 409 | `no_claim` | The request is gone. Keep scoring and upload as usual. |
+| 409 | `not_in_play` | The game is over. |
+
 ## Refusals
 
 | Status | `error` | When |
@@ -203,7 +232,3 @@ To make the owner's account the administrator, run this once for each database:
 ```
 npx wrangler d1 execute hearts-tracker-test --remote -c wrangler.local.jsonc --command "UPDATE accounts SET is_admin = 1 WHERE id = '<account id>'"
 ```
-
-## Not built yet
-
-- Claim and take-over (step 5). Until then, control stays with the phone that created the game.
