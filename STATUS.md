@@ -81,4 +81,5 @@ The plan and design are in the owner's local `plans` folder (`2026-12-22-hearts-
 - Choices: 1000 writes for each account and 3000 in total for each day; 600 requests for each IP address in 60 seconds (Workers rate limit binding, so no database writes). A block is a database column that the owner sets by SQL; there is no admin screen or admin route. Sign-ins count as writes.
 - Public data has no account data. Player names are public, as the users typed them.
 - Open for task 3.3: handle `403 blocked` and `429`. The app now shows them as a server error.
-- Not verified: the request limit on Cloudflare, and sign-in from a phone against this version.
+- Not verified: the request limit on Cloudflare, and sign-in from a phone against this version.- Deployed to the test Worker and test D1 (migrations `0002` and `0003`). Checked without a token: the game list is empty, and protected routes give 401. No signed-in request was made against the deployment.
+- Mac job: the first run on the task 3.1 branch failed in two UI tests (`no button Player A won with 17`) with no change in `app/` or `HeartsCore/`. A later run passed. Treat these tests as unstable.
