@@ -3,7 +3,7 @@ import { parseGame } from './game-parser';
 import { parsePlayerRecords } from './player-record-parser';
 import { isWholeNumber, record, requireThat } from './values';
 
-const DEVICE_ID = /^[A-Za-z0-9-]{8,64}$/;
+export const DEVICE_ID = /^[A-Za-z0-9-]{8,64}$/;
 
 function json(text: string): unknown {
   try {
