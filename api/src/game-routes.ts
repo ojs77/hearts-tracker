@@ -3,18 +3,13 @@ import { InvalidUpload } from './game';
 import type { GameStore } from './game-store';
 import type { Gatekeeper } from './gatekeeper';
 import type { PlayerStore } from './player-store';
+import { toLastPlayer } from './merge-map';
+import type { MergeStore } from './merge-store';
 import { notFound, reply } from './replies';
+import { MAX_GAME_BYTES, readLimited } from './request-body';
 import { parseUpload } from './upload-parser';
 import type { UploadService } from './upload-service';
 
-/** Far above a game of 500 rounds. */
-const MAX_UPLOAD_BYTES = 256 * 1024;
-
-async function readLimited(request: Request): Promise<string | null> {
-  if (Number(request.headers.get('content-length') ?? 0) > MAX_UPLOAD_BYTES) return null;
-  const bytes = await request.arrayBuffer();
-  return bytes.byteLength > MAX_UPLOAD_BYTES ? null : new TextDecoder().decode(bytes);
-}
 
 export class GameRoutes {
   constructor(
@@ -22,12 +17,12 @@ export class GameRoutes {
     private readonly uploads: UploadService,
     private readonly games: GameStore,
     private readonly players: PlayerStore,
+    private readonly merges: MergeStore,
   ) {}
 
   async upload(request: Request, gameId: string): Promise<Response> {
     const accountId = await this.gatekeeper.writer(request);
-    const text = await readLimited(request);
-    if (text === null) return reply(413, { error: 'too_large' });
+    const text = await readLimited(request, MAX_GAME_BYTES);
     try {
       const upload = parseUpload(text);
       if (upload.game.id.toLowerCase() !== gameId.toLowerCase()) throw new InvalidUpload('game_id');
@@ -39,15 +34,28 @@ export class GameRoutes {
     }
   }
 
-  /** Public. */
+  /** Public. `merges` and `deletedGameIds` are there only when they are not empty. */
   async list(): Promise<Response> {
-    return reply(200, { games: await this.games.list(), players: await this.players.all() });
+    const merges = toLastPlayer(await this.merges.active());
+    const deletedGameIds = (await this.games.listDeleted()).map((game) => game.id);
+    return reply(200, {
+      games: await this.games.list(),
+      players: await this.players.all(),
+      ...(merges.length > 0 && { merges }),
+      ...(deletedGameIds.length > 0 && { deletedGameIds }),
+    });
   }
 
   /** Public. */
   async one(gameId: string): Promise<Response> {
     const stored = await this.games.find(gameId);
-    if (!stored) return notFound();
-    return reply(200, { game: stored.current, players: await this.players.find(stored.current.game.players) });
+    if (!stored || stored.deleted) return notFound();
+    const { players } = stored.current.game;
+    const merges = toLastPlayer(await this.merges.active()).filter((merge) => players.includes(merge.from));
+    return reply(200, {
+      game: stored.current,
+      players: await this.players.find([...players, ...merges.map((merge) => merge.into)]),
+      ...(merges.length > 0 && { merges }),
+    });
   }
 }

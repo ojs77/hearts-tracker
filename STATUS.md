@@ -172,3 +172,16 @@ Open:
 - A copy that was resumed and then finished is replaced when the server's game changes. Its rounds stay on the server as a side version.
 - "Use this version" on a game that is still in play does not reach the phone that controls it.
 - Nothing tells the user that a resumed copy became a side version.
+
+## Task 3.4: corrections, delete, restore, versions, merge (server part)
+
+- Built on branch `task/3.4-corrections-api`, stacked on `task/3.2-sessions-limits`. Not merged.
+- Migration `0004` and the routes in `api/README.md`. The phone part is not built.
+- 110 API tests and the type check pass in a `node:24` container.
+- Choices: every server change raises the scorer number, so a late upload is a side version. A conflicting correction
+  is kept as a side version. Only finished games can be corrected or deleted. "Use this version" works for every
+  version. A merge stores a mapping only; games keep their player IDs. A merge of two linked players is refused.
+  The administrator is a database column that the owner sets by SQL. Version authors show as the linked player or nothing.
+- Open for the phone: a phone that had control ignores downloads, so it does not see a server correction or delete.
+  See "What the phone must do" in `api/README.md`.
+- Deployed to the test Worker and test D1 (migration `0004`). Checked without a token: the game list is unchanged in form, and the new protected routes give 401. No signed-in request was made against the deployment. No administrator is set.
