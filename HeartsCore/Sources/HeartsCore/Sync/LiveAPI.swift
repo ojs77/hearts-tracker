@@ -37,7 +37,7 @@ struct LiveAPI: Sendable {
     enum HandoverReply {
         case handedOver(RemoteGame?)
         /// The server has the upload, but control did not pass in this request.
-        case saved(RemoteGame?)
+        case saved(RemoteGame?, keptAside: Bool)
         case noClaim
         /// This request can never go through as it is.
         case rejected
@@ -122,7 +122,8 @@ struct LiveAPI: Sendable {
         let current = decode(Current.self, response)?.game
         switch (response.status, reply?.result) {
         case (200, "handedOver"): return .handedOver(current)
-        case (200, "accepted"), (200, "unchanged"), (200, "sideVersion"): return .saved(current)
+        case (200, "accepted"), (200, "unchanged"): return .saved(current, keptAside: false)
+        case (200, "sideVersion"): return .saved(current, keptAside: true)
         case (401, _): return .unauthorized
         case (409, _) where reply?.error == "no_claim": return .noClaim
         case (403, _), (409, _), (413, _), (422, _), (429, _): return .rejected

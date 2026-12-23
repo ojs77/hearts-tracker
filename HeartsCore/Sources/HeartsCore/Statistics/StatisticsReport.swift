@@ -4,8 +4,10 @@ public struct StatisticsReport: Equatable, Sendable {
     public let leaderboard: [LeaderboardEntry]
     private let players: [PlayerID: PlayerStatistics]
 
-    public init(games: [Game], filter: StatisticsFilter = StatisticsFilter()) {
-        let statistics = Statistics(games: games, filter: filter)
+    public init(
+        games: [Game], filter: StatisticsFilter = StatisticsFilter(), merges: [PlayerMerge] = []
+    ) {
+        let statistics = Statistics(games: games, filter: filter, merges: merges)
         leaderboard = statistics.leaderboard
         players = Dictionary(
             uniqueKeysWithValues: leaderboard.compactMap { entry in
@@ -23,7 +25,9 @@ public struct StatisticsReport: Equatable, Sendable {
 public actor StatisticsCalculator {
     public init() {}
 
-    public func report(games: [Game], filter: StatisticsFilter) -> StatisticsReport {
-        StatisticsReport(games: games, filter: filter)
+    public func report(
+        games: [Game], filter: StatisticsFilter, merges: [PlayerMerge] = []
+    ) -> StatisticsReport {
+        StatisticsReport(games: games, filter: filter, merges: merges)
     }
 }

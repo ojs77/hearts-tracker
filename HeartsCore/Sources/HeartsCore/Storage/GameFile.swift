@@ -22,10 +22,18 @@ public struct GameFile: Equatable, Sendable, Codable {
     public internal(set) var handingOver: String?
     /// The request that the scorer refused with "Keep scoring here".
     public internal(set) var keptClaim: String?
+    /// The server kept an upload of this game apart, and the person has not read that yet.
+    public internal(set) var keptAside: Bool?
 
     public var scoresHere: Bool { controlsGame && handingOver == nil }
 
     public var isDeleted: Bool { deletedOnServer == true }
+
+    public var isKeptAside: Bool { keptAside == true }
+
+    /// The game is over and on the server, so it is changed there and no longer on this phone only.
+    /// A game that still needs the choice between reopen and count is not settled.
+    public var isSettled: Bool { game.status.isOver && !isWaitingForUpload && !game.needsEndDecision }
 
     public var isWaitingForUpload: Bool { editCounter > confirmedEdit }
 

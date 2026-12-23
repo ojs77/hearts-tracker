@@ -27,6 +27,7 @@ actor FakeServer: APITransport {
         let scorerNumber: Int
         let editCounter: Int
         let game: Game
+        var kind = "upload"
     }
 
     struct Control {
@@ -36,7 +37,11 @@ actor FakeServer: APITransport {
         var editCounter: Int
     }
 
-    private var deleted: Set<String> = []
+    var deleted: Set<String> = []
+    var merges: [PlayerMerge] = []
+    var links: [String: String] = [:]
+    /// The session of the owner, who can restore.
+    let owner = "session-1"
 
     // Claim and take-over (`LiveSupport.swift`).
     var claims: [String: FakeClaim] = [:]
@@ -46,13 +51,11 @@ actor FakeServer: APITransport {
     var versions: [Version] = []
     var controls: [String: Control] = [:]
     var players: [String: Player] = [:]
-    /// Players that a merge removed. Uploads that name them are still accepted.
-    private var merged: Set<String> = []
     private(set) var requests: [APIRequest] = []
 
     var sessions: Set<String> = ["session-1", "session-2"]
-    private var blocked = false
-    var offline = false
+    var blocked = false
+    private var offline = false
     private var lostReplies = 0
     private var fault: (status: Int, body: String, headers: [String: String])?
     private var faultingGame: String?
@@ -78,10 +81,9 @@ actor FakeServer: APITransport {
     func beforeNextReply(_ action: @escaping @Sendable () async throws -> Void) { beforeReply = action }
     func addBadRecord(_ json: String) { extraRecords.append(json) }
 
-    /// Task 3.4: the public data no longer holds the merged player.
-    func merge(_ removed: PlayerID) {
-        merged.insert(removed.rawValue)
-        players[removed.rawValue] = nil
+    /// Task 3.4: a merge changes no game and no player record.
+    func addMerge(_ from: PlayerID, into: PlayerID) {
+        merges.append(PlayerMerge(id: "merge-\(merges.count + 1)", from: from, into: into))
     }
 
     /// A newer current version, as a correction on the server makes it.
@@ -149,7 +151,7 @@ actor FakeServer: APITransport {
         } else if request.method == "PUT", request.url.path.contains("/v1/games/") {
             reply = try upload(request)
         } else {
-            reply = answer(404, #"{"error":"not_found"}"#)
+            reply = try history(request)
         }
         if let action = beforeReply, request.method == "PUT" {
             beforeReply = nil
@@ -184,7 +186,9 @@ actor FakeServer: APITransport {
             sessions.contains(String(token))
         else { return answer(401, #"{"error":"unauthorized"}"#) }
         if blocked { return answer(403, #"{"error":"blocked"}"#) }
-        let id = request.url.lastPathComponent.lowercased()
+        // The path ends with the game ID, or with `handover` after it.
+        let path = request.url.pathComponents
+        let id = (path.last == "handover" ? path[path.count - 2] : request.url.lastPathComponent).lowercased()
         if let fault, faultingGame == nil { return answer(fault.status, fault.body, fault.headers) }
         if faultingGame == id { return answer(500, "") }
 
@@ -203,7 +207,7 @@ actor FakeServer: APITransport {
         }
         let sent = Set(upload.players.map(\.id.rawValue))
         guard upload.game.players.allSatisfy({
-            sent.contains($0.rawValue) || players[$0.rawValue] != nil || merged.contains($0.rawValue)
+            sent.contains($0.rawValue) || players[$0.rawValue] != nil
         }) else { return refusal("unknown_player") }
 
         let known = versions.first {
@@ -225,7 +229,7 @@ actor FakeServer: APITransport {
                 return try saved("unchanged", id, 200)
             }
         }
-        for player in upload.players where players[player.id.rawValue] == nil && !merged.contains(player.id.rawValue) {
+        for player in upload.players where players[player.id.rawValue] == nil {
             players[player.id.rawValue] = player
         }
         let number = latest(id) + 1
@@ -273,8 +277,10 @@ actor FakeServer: APITransport {
             + extraRecords
         let gone = deleted.isEmpty ? "" : #","deletedGameIds":["\#(deleted.sorted().joined(separator: #"",""#))"]"#
         let records = try players.values.sorted { $0.id.rawValue < $1.id.rawValue }.map { try json($0) }
+        let merged = merges.isEmpty ? "" : ",\"merges\":" + (try json(merges))
         return answer(
-            200, #"{"games":[\#(games.joined(separator: ","))],"players":[\#(records.joined(separator: ","))]\#(gone)}"#)
+            200,
+            #"{"games":[\#(games.joined(separator: ","))],"players":[\#(records.joined(separator: ","))]\#(gone)\#(merged)}"#)
     }
 }
 

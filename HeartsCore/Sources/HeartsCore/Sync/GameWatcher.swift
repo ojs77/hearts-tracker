@@ -21,7 +21,7 @@ struct GameWatcher: Sendable {
         sight.isLive = true
         sight.current = remote.game.game
         // The players first, so that the game shows no unknown name.
-        if (try? await players.merge(remote.players)) != nil { sight.changes.players = remote.players }
+        if (try? await players.add(remote.players)) != nil { sight.changes.players = remote.players }
         if (try? await games.apply(download: remote.game.game, version: remote.game.version)) == true {
             sight.changes.games = [remote.game.game]
         }

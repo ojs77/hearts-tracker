@@ -22,7 +22,8 @@ struct ScoreView: View {
         let entry = canScore ? draft ?? RoundDraft(players: game.players) : nil
         return VStack(spacing: 0) {
             ScrollView {
-                Group {
+                VStack(spacing: 0) {
+                    GameNotices(game: game)
                     if isWatching {
                         LiveGameView(game: game)
                     } else {

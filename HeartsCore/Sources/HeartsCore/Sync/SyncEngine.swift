@@ -38,10 +38,10 @@ public actor SyncEngine {
         state.limits.begin(trigger)
         // A copy, because an actor's own property cannot be passed into an async call.
         var current = state
-        let hold = await uploader.run(&current)
         var changes = SyncChanges()
+        let hold = await uploader.run(&current, &changes)
         if trigger.downloads && hold != .unreachable {
-            changes = await downloader.run(&current.limits)
+            await downloader.run(&current.limits, &changes)
         }
         state = current
 

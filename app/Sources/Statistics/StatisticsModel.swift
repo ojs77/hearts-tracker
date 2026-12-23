@@ -11,8 +11,8 @@ final class StatisticsModel {
 
     private let calculator = StatisticsCalculator()
 
-    func refresh(games: [Game]) async {
-        let report = await calculator.report(games: games, filter: selection.filter())
+    func refresh(games: [Game], merges: [PlayerMerge]) async {
+        let report = await calculator.report(games: games, filter: selection.filter(), merges: merges)
         // A newer request replaces this one.
         if !Task.isCancelled { self.report = report }
     }

@@ -212,3 +212,44 @@ Open:
 
 - A round that is added during the moment of a handover request is uploaded as a side version.
 - A game that was taken over but never opened again stays with that phone until another phone takes it over, and that phone must be awake.
+
+## Task 3.4: corrections on the phone
+
+- Built on branch `task/3.4-corrections-app`, stacked on `task/3.3-sync`, with `task/3.4-corrections-api` merged in. Not merged.
+- `HeartsCore/Sources/HeartsCore/History` holds the changes to shared history (`GameHistory`) and the merge rules. The screens are in `app/Sources/History`.
+- Screens: "Correct or delete game" on a finished game, round correction with "Reopen the game" or "Count the result", delete, versions with "Use this version", deleted games with restore (Account), "This is me" (Account), merge and undo (player page), and notices for side versions and merged players in one game.
+- This section closes the open points of task 3.3 about the 3.4 screens, `merges` and the side version notice.
+- `swift test` passes in the container (52 XCTest tests and 58 Swift Testing tests).
+- The `ios` run 51241658879 passed with the UI tests and made the unsigned app file.
+- UI tests `HistoryScreenTests` use a debug-only demo server in the app (sample `server`). It is not in a release build.
+
+Choices made here (change them if necessary):
+
+- A finished game with unsent edits is corrected on the phone, as before. After the upload, it is changed only on the server, also by the phone that scored it.
+- Each corrected round is sent at once. "Reopen" or "Count" is asked before the send.
+- A game that a correction or a used version puts in play again is controlled by this phone. Its other active games are paused.
+- Merged players count once in the statistics, the player lists and new games. Old games keep the names that played.
+- A game that both players of a merge played is marked. In that game, they count apart.
+- A merge is started on the page of the player who remains.
+- Merges are stored in the player file, so statistics work offline.
+- "Deleted games" shows to every signed-in person. The server refuses all but the owner.
+- The side version notice stays until the person taps "OK".
+
+Open and not verified:
+
+- Not tested on an iPhone or against the deployed Worker. The fake servers are not the Worker.
+- No UI test opens the versions, deleted games, link or merge buttons. `HeartsCore` tests cover their requests.
+- If the reply to a correction that reopens a game is lost, no phone controls the game until take-over (step 5).
+- "Use this version" on a game in play still does not reach the phone that controlled it.
+
+## Integration of task 3.4 (phone) and step 5
+
+- Built on branch `task/integration`: `task/5-live-and-takeover` (pull request 17) with `task/3.4-corrections-app` (pull request 16) merged in. Not merged into `task/3.3-sync`.
+- Faults that only the combination had, each now covered in `LiveHistoryTests`:
+  - A handover that the server kept as a side version did not tell the person. It now sets the side version notice.
+  - A version chosen with "Use this version" did not end an earlier handover or "Keep scoring here". The phone could then stay unable to score, or never follow a later take-over.
+- Two places did not compile after the merge: the handover confirmation, and the players of the live view. The live view now adds players and keeps the merges of the phone.
+- The fake server of the tests now routes the history and live requests together, and keeps a late handover as a side version, as the Worker does.
+- "Use this version" on a game in play now reaches the scoring phone at its next live check, if the chosen version holds all rounds of that phone. If not, the phone scores on and says that its rounds are kept apart. This replaces the open points about it above.
+- A lost reply to a correction that reopens a game: "Take over scoring" should give the phone control again, because the server still names it. No test covers this.
+- Not tested on an iPhone, between two real phones, or against the deployed Worker with a sign-in.

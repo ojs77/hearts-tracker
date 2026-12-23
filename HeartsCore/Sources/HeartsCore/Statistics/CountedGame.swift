@@ -25,12 +25,14 @@ struct CountedGame {
     let facts: [PlayerID: PlayerGameFacts]
 
     /// Nil for a game without a result.
-    init?(_ game: Game) {
+    /// - Parameter merges: A merged player counts as the player that it was merged into.
+    init?(_ game: Game, merges: MergeMap = MergeMap([])) {
         let winners = Set(game.winners)
         guard !winners.isEmpty else { return nil }
         id = game.id
         date = game.startedAt
-        players = game.players
+        let seats = merges.seats(game.players)
+        players = game.players.map { seats[$0, default: $0] }
         let totals = game.totals
         let performances = game.rounds.map { RoundPerformance(round: $0, players: game.players) }
         facts = Dictionary(
@@ -45,7 +47,7 @@ struct CountedGame {
                     queens: game.rounds.count { $0.queenHolder == player },
                     moons: game.rounds.count { $0.moonShooter == player },
                     cleanRounds: game.rounds.count { $0.points(for: player) == 0 })
-                return (player, facts)
+                return (seats[player, default: player], facts)
             })
     }
 }

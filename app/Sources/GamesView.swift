@@ -81,6 +81,7 @@ struct GamesView: View {
         case .score(let id): ScoreView(gameID: id).id(id)
         case .rounds(let id): RoundsView(gameID: id)
         case .editRound(let game, let round): EditRoundView(gameID: game, roundID: round)
+        case .manage(let id): ManageGameView(gameID: id)
         }
     }
 }

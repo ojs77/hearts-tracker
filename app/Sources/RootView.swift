@@ -11,6 +11,7 @@ struct RootView: View {
     private struct Input: Equatable {
         let revision: Int
         let selection: StatisticsSelection
+        let merges: [PlayerMerge]
     }
 
     var body: some View {
@@ -22,9 +23,12 @@ struct RootView: View {
             case .players: PlayersView()
             }
         }
-        .task(id: Input(revision: scorebook.revision, selection: statistics.selection)) {
+        .task(
+            id: Input(
+                revision: scorebook.revision, selection: statistics.selection, merges: scorebook.roster.merges)
+        ) {
             guard scorebook.isLoaded else { return }
-            await statistics.refresh(games: scorebook.games)
+            await statistics.refresh(games: scorebook.games, merges: scorebook.roster.merges)
         }
     }
 }

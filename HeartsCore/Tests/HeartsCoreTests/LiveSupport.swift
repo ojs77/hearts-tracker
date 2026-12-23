@@ -26,6 +26,8 @@ extension FakeServer {
         guard let id = parts.first?.lowercased() else { return nil }
         let route = parts.count > 1 ? parts[1] : "game"
         if parts.count == 1 && request.method != "GET" { return nil }
+        // The other routes of a game are in `FakeHistory.swift`.
+        guard ["game", "control", "claim", "handover"].contains(route) else { return nil }
         if cuts[route] == false { throw URLError(.networkConnectionLost) }
         let reply = try serve(route, id, request)
         if cuts[route] == true { throw URLError(.networkConnectionLost) }
@@ -46,6 +48,7 @@ extension FakeServer {
 
         switch (request.method, route) {
         case ("GET", "game"):
+            guard !deleted.contains(id) else { return answer(404, #"{"error":"not_found"}"#) }
             let records = try players.values.filter { game.players.contains($0.id) }.map { try json($0) }
             return answer(200, #"{"game":\#(try publicGame(id)),"players":[\#(records.joined(separator: ","))]}"#)
         case ("GET", "control"):

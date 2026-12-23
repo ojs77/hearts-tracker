@@ -127,7 +127,8 @@ public actor LiveEngine {
         var report = LiveReport(state: outcome.state)
         if outcome.passed != nil { report.changes = await watcher.look(at: id).changes }
         // The file changed hands, so the screen reads it again.
-        if outcome.passed != nil, report.changes.games.isEmpty, let file = try? await games.load(id) {
+        let isChanged = outcome.passed != nil || outcome.keptAside
+        if isChanged, report.changes.games.isEmpty, let file = try? await games.load(id) {
             report.changes.games = [file.game]
         }
         return report

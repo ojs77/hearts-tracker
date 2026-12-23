@@ -12,6 +12,7 @@ struct GameList: View {
                 if !scorebook.fileProblems.isEmpty {
                     FileProblemsCard(problems: scorebook.fileProblems)
                 }
+                NoticedGames()
                 ForEach(games(with: [.active])) { ActiveGameCard(game: $0) }
                 section("Paused", games: games(with: [.paused])) { PausedGameRow(game: $0) }
                 section("Finished", games: games(with: [.finished, .endedCounted, .endedNoResult])) {
