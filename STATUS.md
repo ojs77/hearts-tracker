@@ -193,6 +193,8 @@ Open:
 - Phone: `HeartsCore/Sources/HeartsCore/Sync` (`LiveEngine` and its parts) decides; `app/Sources/Live` shows it.
 - The open game is checked every 3 seconds. A test with the real interval shows a new round on a second simulated phone within 5 seconds.
 - Tests cover a normal handover, a locked scorer, a lost request and a lost reply during the handover, an app restart during it, "Keep scoring here", and paused-game claim. No round is lost in these cases.
+- Pull request 17. The `ios` run 51231648047 passed on its second attempt and made the unsigned app file. The first attempt failed only in the speed test of 500 games (Leaderboard 9.5 s, limit 4 s). This branch does not change the statistics.
+- Deployed to the test Worker and test D1 (migration `0005`). Checked without a token: the game list gives 200, and the new routes give 401. No signed-in request was made.
 - Not tested: on an iPhone, between two real phones, against the deployed Worker with a sign-in, and the handover screens in the simulator (the simulator build has no server).
 
 Choices made here (change them if necessary):

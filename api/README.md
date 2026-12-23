@@ -161,7 +161,7 @@ One phone scores a game. Another phone asks for it with these routes.
   with its `claimId`. The server saves the game and passes control in one batch.
 - A repeat of a handover gives `handedOver` again. A phone that lost control gets `sideVersion`, so nothing is lost.
 - `scorer.playerId` is the player of the scoring account, or `null`. It is not public.
-- A claim or a handover makes a new version and, when control changes, raises the scorer number.
+- Each change of control makes a new version and raises the scorer number.
 - `GET` and `DELETE` are not writes. `claim` and `handover` count as writes.
 
 | Status | `error` | When |
