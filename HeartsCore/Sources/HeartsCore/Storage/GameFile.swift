@@ -6,7 +6,7 @@ public struct GameFile: Equatable, Sendable, Codable {
     public internal(set) var game: Game
     /// This phone controls the game. A download never changes such a game.
     public internal(set) var controlsGame: Bool
-    public let scorerNumber: Int
+    public internal(set) var scorerNumber: Int
     /// Increases on every save.
     public internal(set) var editCounter: Int
     /// The last edit that the server confirmed.
@@ -17,6 +17,13 @@ public struct GameFile: Equatable, Sendable, Codable {
     public internal(set) var refusedEdit: Int?
     /// The game is deleted on the server. The file is kept, so that a restore can bring it back.
     public internal(set) var deletedOnServer: Bool?
+
+    /// The request that this phone is handing the game to. It scores nothing until that is over.
+    public internal(set) var handingOver: String?
+    /// The request that the scorer refused with "Keep scoring here".
+    public internal(set) var keptClaim: String?
+
+    public var scoresHere: Bool { controlsGame && handingOver == nil }
 
     public var isDeleted: Bool { deletedOnServer == true }
 
