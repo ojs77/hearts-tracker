@@ -35,15 +35,18 @@ struct RoundTable: View {
         .font(.subheadline.monospacedDigit())
         .frame(minHeight: 44)
         .overlay {
-            Button {
-                navigator.path.append(.editRound(game.id, round.id))
-            } label: {
-                Color.clear.contentShape(Rectangle())
+            // Only the controlling phone corrects a round. A copy shows the rounds.
+            if scorebook.access(to: game).canCorrect {
+                Button {
+                    navigator.path.append(.editRound(game.id, round.id))
+                } label: {
+                    Color.clear.contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Edit round \(number)")
+                .accessibilityValue(spoken(round))
+                .accessibilityIdentifier("round-\(number)")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Edit round \(number)")
-            .accessibilityValue(spoken(round))
-            .accessibilityIdentifier("round-\(number)")
         }
     }
 

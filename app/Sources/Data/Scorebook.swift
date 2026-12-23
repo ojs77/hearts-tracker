@@ -35,6 +35,11 @@ final class Scorebook {
     private(set) var canChangePlayers = true
     /// The last change that did not work.
     var failure: String?
+    /// Runs when a game is in its file.
+    var onGameSaved: (() -> Void)?
+
+    /// The games that this phone controls. The others are copies from the server.
+    private var controlled: Set<Game.ID> = []
 
     private let folder: DataFolder
     private let gameStore: GameStore
@@ -62,7 +67,8 @@ final class Scorebook {
         }
         do {
             let library = try await gameStore.loadAll()
-            games = library.files.map(\.game)
+            controlled = Set(library.visible.filter(\.controlsGame).map(\.game.id))
+            games = library.visible.map(\.game)
             problems += library.unreadable.map { FileProblem(url: $0.url, problem: $0.problem) }
         } catch {
             failure = "The saved games cannot be listed. \(error.localizedDescription)"
@@ -73,6 +79,40 @@ final class Scorebook {
 
     func game(_ id: Game.ID) -> Game? {
         games.first { $0.id == id }
+    }
+
+    func access(to game: Game) -> ScoringAccess {
+        ScoringAccess(controlsGame: controlled.contains(game.id), status: game.status)
+    }
+
+    /// Shows what a sync brought. The store has decided what changed, so the files are read again.
+    func apply(_ changes: SyncChanges) async {
+        var merged = roster
+        if merged.merge(changes.players) { save(merged) }
+        for id in changes.games.map(\.id) + changes.removed {
+            await reload(id)
+        }
+    }
+
+    private func reload(_ id: Game.ID) async {
+        var before: Int
+        var file: GameFile?
+        // A change on the screen during the read is newer than the file. Then read again.
+        repeat {
+            await lastWrite?.value
+            before = revision
+            file = try? await gameStore.load(id)
+        } while before != revision
+        guard let file else { return }
+        var updated = games.filter { $0.id != id }
+        if !file.isDeleted { updated.append(file.game) }
+        updated.sort { $0.startedAt > $1.startedAt }
+        if file.controlsGame && !file.isDeleted {
+            controlled.insert(id)
+        } else {
+            controlled.remove(id)
+        }
+        if updated != games { games = updated }
     }
 
     func name(of id: PlayerID) -> String {
@@ -109,6 +149,7 @@ final class Scorebook {
     func startGame(players: [PlayerID], target: Int) -> Game.ID? {
         do {
             let game = try Game(players: players, rules: GameRules(target: target))
+            controlled.insert(game.id)
             games.insert(game, at: 0)
             save(game)
             pauseGames(except: game.id)
@@ -129,6 +170,8 @@ final class Scorebook {
             failure = "This change is not possible now."
             return false
         }
+        // A change of a copy takes it over, as `GameStore.save` records.
+        controlled.insert(id)
         games[index] = game
         save(game)
         if game.status == .active { pauseGames(except: id) }
@@ -136,7 +179,8 @@ final class Scorebook {
     }
 
     private func pauseGames(except id: Game.ID) {
-        for other in games where other.id != id && other.status == .active {
+        // A game that another phone is scoring stays as it is.
+        for other in games where other.id != id && other.status == .active && controlled.contains(other.id) {
             change(other.id) { try $0.pause() }
         }
     }
@@ -144,7 +188,7 @@ final class Scorebook {
     // MARK: Saving
 
     private func save(_ game: Game) {
-        write { [gameStore] in try await gameStore.save(game) }
+        write({ [gameStore] in try await gameStore.save(game) }, then: { [weak self] in self?.onGameSaved?() })
     }
 
     private func save(_ changed: PlayerRoster) {
@@ -154,12 +198,16 @@ final class Scorebook {
     }
 
     /// Writes run one after the other, so an older state never replaces a newer one.
-    private func write(_ operation: @escaping @Sendable () async throws -> Void) {
+    private func write(
+        _ operation: @escaping @Sendable () async throws -> Void,
+        then done: @escaping @MainActor () -> Void = {}
+    ) {
         let previous = lastWrite
         lastWrite = Task {
             await previous?.value
             do {
                 try await operation()
+                done()
             } catch {
                 failure = "The last change is not saved. \(error.localizedDescription)"
             }

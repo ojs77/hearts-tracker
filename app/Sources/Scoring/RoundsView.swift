@@ -23,9 +23,9 @@ struct RoundsView: View {
             } else {
                 chartAndRounds(of: game)
             }
-            if game.needsEndDecision {
+            if game.needsEndDecision && scorebook.access(to: game).canCorrect {
                 BottomPanel { EndDecisionPanel(game: game) }
-            } else if game.status.isOpen {
+            } else if game.status.isOpen && scorebook.access(to: game).canScore {
                 BottomPanel { endEarlyButton(for: game) }
             }
         }

@@ -4,6 +4,7 @@ import SwiftUI
 struct GamesView: View {
     @Environment(Scorebook.self) private var scorebook
     @Environment(Navigator.self) private var navigator
+    @Environment(SyncModel.self) private var sync
 
     var body: some View {
         @Bindable var navigator = navigator
@@ -12,6 +13,7 @@ struct GamesView: View {
                 .background(Theme.background)
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     VStack(spacing: 0) {
+                        syncLine
                         newGameButton
                         TabBar()
                     }
@@ -46,6 +48,21 @@ struct GamesView: View {
             NoGamesView()
         } else {
             GameList()
+        }
+    }
+
+    @ViewBuilder
+    private var syncLine: some View {
+        if let line = sync.status?.line {
+            Text(line)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .background(Theme.background)
         }
     }
 

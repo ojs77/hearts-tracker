@@ -11,6 +11,8 @@ public struct Player: Equatable, Sendable, Codable, Identifiable {
 public enum PlayerError: Error, Equatable, Sendable {
     case emptyName
     case nameTooLong
+    /// Names are public, so a name must not look like an email address.
+    case nameHasAtSign
     case duplicateName
     case tooManyRegulars
 }
@@ -38,8 +40,11 @@ public struct PlayerRoster: Equatable, Sendable, Codable {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw PlayerError.emptyName }
         guard name.count <= Self.maximumNameLength else { throw PlayerError.nameTooLong }
-        let existing = players.firstIndex { $0.name.lowercased() == name.lowercased() }
-        if let existing, players[existing].isRegular { throw PlayerError.duplicateName }
+        guard !name.contains("@") else { throw PlayerError.nameHasAtSign }
+        // Two phones can each have added this name, so there can be more than one.
+        let same = players.indices.filter { players[$0].name.lowercased() == name.lowercased() }
+        if same.contains(where: { players[$0].isRegular }) { throw PlayerError.duplicateName }
+        let existing = same.first
         guard regulars.count < Self.maximumRegulars else { throw PlayerError.tooManyRegulars }
         if let existing {
             players[existing].isRegular = true
@@ -49,6 +54,21 @@ public struct PlayerRoster: Equatable, Sendable, Codable {
             id: PlayerID(UUID().uuidString.lowercased()), name: name, isRegular: true)
         players.append(player)
         return player
+    }
+
+    /// Adds downloaded players. A known player is left as it is, and no player is removed.
+    /// A new player is offered for games only if the name is free and the list has room.
+    /// - Returns: `true` when a player was added.
+    @discardableResult
+    public mutating func merge(_ downloaded: [Player]) -> Bool {
+        var added = false
+        for var player in downloaded where !players.contains(where: { $0.id == player.id }) {
+            let isTaken = regulars.contains { $0.name.lowercased() == player.name.lowercased() }
+            if isTaken || regulars.count >= Self.maximumRegulars { player.isRegular = false }
+            players.append(player)
+            added = true
+        }
+        return added
     }
 
     public mutating func retire(_ id: PlayerID) {

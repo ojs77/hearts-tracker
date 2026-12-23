@@ -121,3 +121,53 @@ Open:
 
 - The Games screen still has no "games to upload" line.
 - The live view parts of the mockup (Live mark, take over) belong to step 5.
+
+## Task 3.1: games on the server
+
+- Built on branch `task/3.1-server-storage`, stacked on `task/1.5-app-sign-in`. Not merged.
+- D1 migration `0002`, upload and download routes, validation, versions and side versions. Contract: `api/README.md`.
+- 73 API tests and the type check pass in a `node:24` container.
+- The `ios` workflow now runs only for changes to `app/`, `HeartsCore/` and its own file. A change to `tools/` alone does not start it.
+- Choices: the download list holds every game (no change cursor). A repeat of any stored upload returns without a new version. A stale scorer number gives a side version also when the edit counter is lower. A player name with `@` is refused. The server never changes a known player.
+- Open for task 3.3: the phone needs a stored device ID, and must refuse `@` in names.
+- Open for task 3.4: version list, "Use this version", delete and restore, merge.
+
+## Task 3.2: limits, block, player link
+
+- Built on branch `task/3.2-sessions-limits`, stacked on `task/3.1-server-storage`. Not merged.
+- Migration `0003`: daily write limits, account block, account to player link with an audit table. Sessions are those of task 1.5.
+- 88 API tests and the type check pass in a `node:24` container. The test runner timeout is now 30 seconds, because one test sends more than 600 requests.
+- Choices: 1000 writes for each account and 3000 in total for each day; 600 requests for each IP address in 60 seconds (Workers rate limit binding, so no database writes). A block is a database column that the owner sets by SQL; there is no admin screen or admin route. Sign-ins count as writes.
+- Public data has no account data. Player names are public, as the users typed them.
+- Open for task 3.3: handle `403 blocked` and `429`. The app now shows them as a server error.
+- Not verified: the request limit on Cloudflare, and sign-in from a phone against this version.
+- Deployed to the test Worker and test D1 (migrations `0002` and `0003`). Checked without a token: the game list is empty, and protected routes give 401. No signed-in request was made against the deployment.
+- Mac job: the first run on the task 3.1 branch failed in two UI tests (`no button Player A won with 17`) with no change in `app/` or `HeartsCore/`. A later run passed. Treat these tests as unstable.
+
+## Task 3.3: sync on the phone
+
+- Built on branch `task/3.3-sync`, stacked on `task/4.2-statistics-screens`, with `task/3.2-sessions-limits` merged in. Not merged.
+- `HeartsCore/Sources/HeartsCore/Sync` makes every sync decision. The app (`app/Sources/Sync`) only starts a sync and shows the result.
+- Every sync case of the plan has a test with two simulated phones and a fake server that follows `api/README.md` (`SyncTests.swift`). Files of earlier builds load and upload (`OldFileTests`).
+- Corrections, delete and restore of task 3.4 reach the phone: a finished game with no unsent edit takes a higher server version and drops control; a game in `deletedGameIds` is hidden, and its file is kept.
+- Upload after each save, when the app opens, after sign-in and when the network returns. Download when the app opens, after sign-in, when the network returns and on pull to refresh.
+- Not tested: against the deployed Worker, on an iPhone, and the real network monitor. The fake server is not the Worker.
+
+Choices made here (change them if necessary):
+
+- Without take-over (step 5), a copy of a game of another phone is view only. A paused copy can be resumed; the server keeps its rounds as a side version, and the copy no longer follows the server.
+- A start or a resume pauses only the games that this phone controls.
+- The device ID is a file, not in backups. A phone that is restored from a backup gets a new ID, so its later edits become side versions.
+- A refused upload is not sent again until the game changes. The refusals `schema_version` and `unknown_player` are tried again after an app restart.
+- A block is checked again when the app opens or the network returns, not after each save.
+- An old player name with `@` stays on the phone. Only the part before the `@` is uploaded.
+- A downloaded player with a name that is already in the list, or above the limit of 10, is not offered for new games. No player is removed by a download.
+- The line on the Games screen shows also in a build without sign-in settings, which sends nothing.
+
+Open:
+
+- Task 3.4 merge: the server must not rewrite the player IDs in the stored game documents, or its `players_fixed` check must know merges. Otherwise it refuses the next upload of a phone that was offline during the merge.
+- Task 3.4 phone screens (not built): corrections from a second phone, delete, restore, the version list and merge. After a reopen, the phone must save `control.scorerNumber` and take control. Downloads ignore `merges`, so statistics still count merged players apart.
+- A copy that was resumed and then finished is replaced when the server's game changes. Its rounds stay on the server as a side version.
+- "Use this version" on a game that is still in play does not reach the phone that controls it.
+- Nothing tells the user that a resumed copy became a side version.
