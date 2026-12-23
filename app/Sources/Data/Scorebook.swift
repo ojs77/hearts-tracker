@@ -40,6 +40,12 @@ final class Scorebook {
 
     /// The games that this phone controls. The others are copies from the server.
     private var controlled: Set<Game.ID> = []
+    /// Games that are over and on the server, so they are changed there.
+    private var settled: Set<Game.ID> = []
+    /// Games that this phone is handing to another phone.
+    private(set) var handingOver: Set<Game.ID> = []
+    /// Games with rounds that the server keeps apart, until the person has read that.
+    private var keptAside: Set<Game.ID> = []
 
     private let folder: DataFolder
     private let gameStore: GameStore
@@ -67,8 +73,11 @@ final class Scorebook {
         }
         do {
             let library = try await gameStore.loadAll()
-            controlled = Set(library.visible.filter(\.controlsGame).map(\.game.id))
+            controlled = Set(library.visible.filter(\.scoresHere).map(\.game.id))
+            handingOver = Set(library.visible.filter(\.isHandingOver).map(\.game.id))
             games = library.visible.map(\.game)
+            settled = Set(library.visible.filter(\.isSettled).map(\.game.id))
+            keptAside = Set(library.visible.filter(\.isKeptAside).map(\.game.id))
             problems += library.unreadable.map { FileProblem(url: $0.url, problem: $0.problem) }
         } catch {
             failure = "The saved games cannot be listed. \(error.localizedDescription)"
@@ -82,19 +91,51 @@ final class Scorebook {
     }
 
     func access(to game: Game) -> ScoringAccess {
-        ScoringAccess(controlsGame: controlled.contains(game.id), status: game.status)
+        ScoringAccess(
+            controlsGame: controlled.contains(game.id), status: game.status, isSettled: isSettled(game.id))
     }
 
     /// Shows what a sync brought. The store has decided what changed, so the files are read again.
     func apply(_ changes: SyncChanges) async {
         var merged = roster
-        if merged.merge(changes.players) { save(merged) }
-        for id in changes.games.map(\.id) + changes.removed {
-            await reload(id)
+        let added = merged.merge(changes.players)
+        if changes.merges.map({ merged.setMerges($0) }) == true || added { save(merged) }
+        for id in Set(changes.games.map(\.id) + changes.removed + changes.confirmed) {
+            await refresh(id)
         }
     }
 
-    private func reload(_ id: Game.ID) async {
+    // MARK: Shared history
+
+    func isSettled(_ id: Game.ID) -> Bool { settled.contains(id) }
+
+    func isKeptAside(_ id: Game.ID) -> Bool { keptAside.contains(id) }
+
+    func dismissKeptAside(_ id: Game.ID) {
+        keptAside.remove(id)
+        write { [gameStore] in try await gameStore.dismissKeptAside(id) }
+    }
+
+    /// Shows the file of a game that a request to the server changed.
+    func adopt(_ id: Game.ID) async {
+        await refresh(id)
+        if game(id)?.status == .active && controlled.contains(id) { pauseGames(except: id) }
+    }
+
+    func add(_ merge: PlayerMerge) {
+        var changed = roster
+        changed.add(merge)
+        save(changed)
+    }
+
+    func remove(_ merge: PlayerMerge) {
+        var changed = roster
+        changed.remove(merge)
+        save(changed)
+    }
+
+    /// Reads one game and its control again from its file.
+    func refresh(_ id: Game.ID) async {
         var before: Int
         var file: GameFile?
         // A change on the screen during the read is newer than the file. Then read again.
@@ -107,11 +148,14 @@ final class Scorebook {
         var updated = games.filter { $0.id != id }
         if !file.isDeleted { updated.append(file.game) }
         updated.sort { $0.startedAt > $1.startedAt }
-        if file.controlsGame && !file.isDeleted {
+        if file.scoresHere && !file.isDeleted {
             controlled.insert(id)
         } else {
             controlled.remove(id)
         }
+        if file.isHandingOver && !file.isDeleted { handingOver.insert(id) } else { handingOver.remove(id) }
+        if file.isSettled && !file.isDeleted { settled.insert(id) } else { settled.remove(id) }
+        if file.isKeptAside && !file.isDeleted { keptAside.insert(id) } else { keptAside.remove(id) }
         if updated != games { games = updated }
     }
 
@@ -170,11 +214,12 @@ final class Scorebook {
             failure = "This change is not possible now."
             return false
         }
-        // A change of a copy takes it over, as `GameStore.save` records.
-        controlled.insert(id)
+        // A resume takes over a copy, as `GameStore.save` records.
+        if ScoringAccess.takesOver(from: games[index].status, to: game.status) { controlled.insert(id) }
+        settled.remove(id)
         games[index] = game
         save(game)
-        if game.status == .active { pauseGames(except: id) }
+        if game.status == .active && controlled.contains(id) { pauseGames(except: id) }
         return true
     }
 

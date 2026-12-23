@@ -26,6 +26,25 @@ public struct AccountSession: Sendable {
         return try await confirm(token)
     }
 
+    /// "This is me": links the account to one player. It replaces an earlier link.
+    public func link(_ player: PlayerID) async throws -> Account {
+        try await change { try await api.link(player, sessionToken: $0) }
+    }
+
+    public func unlink() async throws -> Account {
+        try await change { try await api.unlink(sessionToken: $0) }
+    }
+
+    private func change(_ request: (String) async throws -> Account) async throws -> Account {
+        guard let token = try tokens.load() else { throw AccountError.sessionEnded }
+        do {
+            return try await request(token)
+        } catch AccountError.sessionEnded {
+            try tokens.delete()
+            throw AccountError.sessionEnded
+        }
+    }
+
     /// Removes the session from the phone only. The server keeps it until it expires.
     public func signOut() throws {
         try tokens.delete()

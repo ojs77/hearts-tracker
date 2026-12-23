@@ -4,12 +4,14 @@ import type { Control } from './upload-rules';
 /** A version of a game, as anyone may see it. */
 export type PublicGame = Readonly<{ id: string; version: number; schemaVersion: number; game: GameDocument }>;
 
-export type StoredGame = Readonly<{ current: PublicGame; control: Control; latestNumber: number }>;
+export type StoredGame = Readonly<{ current: PublicGame; control: Control; latestNumber: number; deleted: boolean }>;
 
 export type StoredVersion = Readonly<{ id: string; side: boolean }>;
 
 type GameRow = { version: number; schema_version: number; document: string };
-type StoredRow = GameRow & { device_id: string; scorer_number: number; edit_counter: number; latest: number };
+type StoredRow = GameRow & {
+  device_id: string; scorer_number: number; edit_counter: number; deleted: number; latest: number;
+};
 
 const CURRENT = `FROM games g JOIN game_versions v ON v.game_id = g.id AND v.number = g.version`;
 
@@ -22,17 +24,26 @@ function toPublic(row: GameRow): PublicGame {
 export class GameStore {
   constructor(private readonly db: D1Database, private readonly now: () => number = Date.now) {}
 
-  async list(): Promise<PublicGame[]> {
+  list(): Promise<PublicGame[]> {
+    return this.listWhere(false);
+  }
+
+  listDeleted(): Promise<PublicGame[]> {
+    return this.listWhere(true);
+  }
+
+  private async listWhere(deleted: boolean): Promise<PublicGame[]> {
     const { results } = await this.db
       .prepare(`SELECT g.version, v.schema_version, v.document ${CURRENT}
-        ORDER BY json_extract(v.document, '$.startedAt') DESC, g.id`)
+        WHERE g.deleted = ? ORDER BY json_extract(v.document, '$.startedAt') DESC, g.id`)
+      .bind(deleted ? 1 : 0)
       .all<GameRow>();
     return results.map(toPublic);
   }
 
   async find(id: string): Promise<StoredGame | null> {
     const row = await this.db
-      .prepare(`SELECT g.version, g.device_id, g.scorer_number, g.edit_counter, v.schema_version, v.document,
+      .prepare(`SELECT g.version, g.device_id, g.scorer_number, g.edit_counter, g.deleted, v.schema_version, v.document,
           (SELECT MAX(number) FROM game_versions WHERE game_id = g.id) AS latest
         ${CURRENT} WHERE g.id = ?`)
       .bind(id.toLowerCase())
@@ -41,6 +52,7 @@ export class GameStore {
       current: toPublic(row),
       control: { deviceId: row.device_id, scorerNumber: row.scorer_number, editCounter: row.edit_counter },
       latestNumber: row.latest,
+      deleted: row.deleted === 1,
     };
   }
 
@@ -76,9 +88,35 @@ export class GameStore {
     ];
   }
 
+  /** The version of an upload, without a change of the game row. */
+  upload(upload: Upload, accountId: string, number: number): D1PreparedStatement[] {
+    return [this.version(crypto.randomUUID(), upload, accountId, number, false)];
+  }
+
   /** A version that is kept but not shown. */
   sideVersion(id: string, upload: Upload, accountId: string, number: number): D1PreparedStatement[] {
     return [this.version(id, upload, accountId, number, true)];
+  }
+
+  /** The present game again, under a new number. */
+  copy(stored: StoredGame, accountId: string, number: number): D1PreparedStatement[] {
+    const { game, schemaVersion } = stored.current;
+    return [
+      this.db
+        .prepare(`INSERT INTO game_versions (id, game_id, number, side, account_id, device_id, scorer_number,
+            edit_counter, schema_version, document, created_at_ms)
+          VALUES (?, ?, ?, 0, ?, '', 0, 0, ?, ?, ?)`)
+        .bind(crypto.randomUUID(), game.id.toLowerCase(), number, accountId, schemaVersion, JSON.stringify(game),
+          this.now()),
+    ];
+  }
+
+  /** Gives the game to another phone. An upload from the old scorer is a side version from then on. */
+  passControl(gameId: string, number: number, deviceId: string): D1PreparedStatement {
+    return this.db
+      .prepare(`UPDATE games SET version = ?, device_id = ?, scorer_number = scorer_number + 1, edit_counter = 0
+        WHERE id = ?`)
+      .bind(number, deviceId, gameId.toLowerCase());
   }
 
   private version(id: string, upload: Upload, accountId: string, number: number, side: boolean): D1PreparedStatement {

@@ -6,6 +6,7 @@ struct ScoreView: View {
     let gameID: Game.ID
     @Environment(Scorebook.self) private var scorebook
     @Environment(Navigator.self) private var navigator
+    @Environment(LiveModel.self) private var live
     @State private var draft: RoundDraft?
 
     var body: some View {
@@ -15,14 +16,23 @@ struct ScoreView: View {
     }
 
     private func screen(for game: Game) -> some View {
-        let canScore = game.status == .active && scorebook.access(to: game).canScore
+        let isHandingOver = live.states[game.id] == .handingOver
+        let canScore = game.status == .active && scorebook.access(to: game).canScore && !isHandingOver
+        let isWatching = game.status.isOpen && !scorebook.access(to: game).canScore && !isHandingOver
         let entry = canScore ? draft ?? RoundDraft(players: game.players) : nil
         return VStack(spacing: 0) {
             ScrollView {
-                ScoreTable(game: game, draft: entry) { player in
-                    var changed = entry
-                    changed?.select(player)
-                    draft = changed
+                VStack(spacing: 0) {
+                    GameNotices(game: game)
+                    if isWatching {
+                        LiveGameView(game: game)
+                    } else {
+                        ScoreTable(game: game, draft: entry) { player in
+                            var changed = entry
+                            changed?.select(player)
+                            draft = changed
+                        }
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
@@ -41,30 +51,30 @@ struct ScoreView: View {
 
     @ViewBuilder
     private func panel(for game: Game, entry: RoundDraft?) -> some View {
-        if let entry {
-            ScoreKeypad(
-                draft: Binding(get: { entry }, set: { draft = $0 })
-            ) { round in
-                if scorebook.change(game.id, { try $0.add(round) }) { draft = nil }
-            }
-        } else if game.status == .active {
-            Text("Another phone scores this game.")
-                .font(.headline)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        } else if game.needsEndDecision && scorebook.access(to: game).canCorrect {
-            EndDecisionPanel(game: game)
-        } else if game.status == .paused {
-            VStack(alignment: .leading, spacing: 12) {
-                if !scorebook.access(to: game).canScore {
-                    Text("Another phone started this game. Rounds that you add here are kept apart from its rounds.")
+        if live.states[game.id] == .handingOver {
+            HandingOverPanel(game: game)
+        } else if let entry {
+            VStack(spacing: 8) {
+                if live.states[game.id] == .keptApart {
+                    Text(LiveState.keptApart.notice { scorebook.name(of: $0) })
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
-                Button("Resume game") {
-                    scorebook.change(game.id) { try $0.resume() }
+                ScoreKeypad(
+                    draft: Binding(get: { entry }, set: { draft = $0 })
+                ) { round in
+                    if scorebook.change(game.id, { try $0.add(round) }) { draft = nil }
                 }
-                .buttonStyle(.wide)
             }
+        } else if game.status.isOpen && !scorebook.access(to: game).canScore {
+            TakeOverPanel(game: game)
+        } else if game.needsEndDecision && scorebook.access(to: game).canCorrect {
+            EndDecisionPanel(game: game)
+        } else if game.status == .paused {
+            Button("Resume game") {
+                scorebook.change(game.id) { try $0.resume() }
+            }
+            .buttonStyle(.wide)
         } else {
             ResultPanel(game: game)
         }

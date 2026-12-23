@@ -7,11 +7,13 @@ enum Route: Hashable {
     case score(Game.ID)
     case rounds(Game.ID)
     case editRound(Game.ID, Round.ID)
+    /// Changes on the server.
+    case manage(Game.ID)
 
     var gameID: Game.ID? {
         switch self {
         case .newGame: nil
-        case .score(let id), .rounds(let id), .editRound(let id, _): id
+        case .score(let id), .rounds(let id), .editRound(let id, _), .manage(let id): id
         }
     }
 }

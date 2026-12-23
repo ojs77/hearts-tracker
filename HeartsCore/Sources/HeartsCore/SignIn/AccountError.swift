@@ -10,6 +10,8 @@ public enum AccountError: Error, Equatable, LocalizedError {
     case unreachable
     case server(status: Int)
     case unexpectedReply
+    case playerTaken
+    case unknownPlayer
 
     public var errorDescription: String? {
         switch self {
@@ -20,6 +22,8 @@ public enum AccountError: Error, Equatable, LocalizedError {
         case .unreachable: "The server cannot be reached. Check the connection and try again."
         case .server(let status): "The server has a fault (status \(status)). Try again later."
         case .unexpectedReply: "The server sent a reply that the app cannot read."
+        case .playerTaken: "Another account has this player."
+        case .unknownPlayer: "The server does not know this player. Upload a game with the player first."
         }
     }
 }

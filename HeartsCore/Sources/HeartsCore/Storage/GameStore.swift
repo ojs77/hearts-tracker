@@ -36,7 +36,8 @@ public actor GameStore {
     }
 
     /// Saves the game and increases its edit counter. The upload state in the file is kept.
-    /// A phone that changes a downloaded game controls its copy from then on.
+    /// A phone that resumes a paused copy controls it from then on. Any other change of a copy,
+    /// as from an editor that was still open, is uploaded and kept by the server but takes nothing.
     @discardableResult
     public func save(_ game: Game) throws -> GameFile {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -44,9 +45,8 @@ public actor GameStore {
         var file =
             FileManager.default.fileExists(atPath: url.path)
             ? try read(url) : GameFile(newGame: game)
+        if ScoringAccess.takesOver(from: file.game.status, to: game.status) { file.controlsGame = true }
         file.game = game
-        // Only a downloaded copy is taken over; other files keep what they say.
-        if file.serverVersion != nil { file.controlsGame = true }
         file.editCounter += 1
         try write(file, to: url)
         return file
@@ -76,6 +76,42 @@ public actor GameStore {
         return true
     }
 
+    /// Keeps the game that the server answered to a change that the person asked for. Unlike a
+    /// download, it also replaces a game that this phone plays. A game with unsent edits stays.
+    /// - Parameter control: Set when this phone controls the game from now on.
+    func apply(
+        change game: Game, version: Int, control: (scorerNumber: Int, editCounter: Int)?
+    ) throws {
+        let url = fileURL(for: game.id)
+        var file = GameFile(downloaded: game, version: version)
+        if FileManager.default.fileExists(atPath: url.path) {
+            file = try read(url)
+            guard !file.isWaitingForUpload else { return }
+        }
+        file.game = game
+        file.serverVersion = version
+        file.controlsGame = control != nil
+        file.deletedOnServer = nil
+        // The server gave out control anew, so an earlier handover or refusal of one is over.
+        file.handingOver = nil
+        file.keptClaim = nil
+        if let control {
+            file.scorerNumber = control.scorerNumber
+            // The next save is then higher than the counter of the server.
+            file.editCounter = max(file.editCounter, control.editCounter)
+            file.confirmedEdit = file.editCounter
+        }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try write(file, to: url)
+    }
+
+    /// The person has read that the server kept an upload apart.
+    public func dismissKeptAside(_ id: UUID) throws {
+        var file = try load(id)
+        file.keptAside = nil
+        try write(file, to: fileURL(for: id))
+    }
+
     /// Hides a game that is deleted on the server. A game with unsent edits stays.
     /// - Returns: `true` when the game was hidden now.
     func hideDeleted(_ id: UUID) throws -> Bool {
@@ -90,8 +126,13 @@ public actor GameStore {
 
     /// The server has this edit. A later edit still waits.
     /// - Parameter version: The server version that holds the same game, if the current one does.
-    func markConfirmed(_ id: UUID, edit: Int, version: Int?) throws {
+    func markConfirmed(_ id: UUID, edit: Int, version: Int?, keptAside: Bool) throws {
         var file = try load(id)
+        if keptAside {
+            file.keptAside = true
+            // The file holds something that no current version holds, so the current one is news.
+            file.serverVersion = nil
+        }
         file.confirmedEdit = max(file.confirmedEdit, min(edit, file.editCounter))
         if let version { file.serverVersion = max(version, file.serverVersion ?? 0) }
         try write(file, to: fileURL(for: id))
@@ -104,7 +145,7 @@ public actor GameStore {
         try write(file, to: fileURL(for: id))
     }
 
-    private func write(_ file: GameFile, to url: URL) throws {
+    func write(_ file: GameFile, to url: URL) throws {
         try writer.write(coder.encode(file), to: url)
     }
 
@@ -133,7 +174,7 @@ public actor GameStore {
             unreadable: unreadable.sorted { $0.url.lastPathComponent < $1.url.lastPathComponent })
     }
 
-    private func read(_ url: URL) throws(GameFileProblem) -> GameFile {
+    func read(_ url: URL) throws(GameFileProblem) -> GameFile {
         guard let data = try? Data(contentsOf: url) else { throw .damaged }
         let file = try coder.decode(data)
         // A copy under another name would show one game twice and would never be saved to.

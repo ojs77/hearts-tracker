@@ -24,6 +24,7 @@ struct PlayerView: View {
                     Text("No counted games")
                         .foregroundStyle(.secondary)
                 }
+                MergeSection(player: player)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)

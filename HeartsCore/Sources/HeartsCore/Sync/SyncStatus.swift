@@ -62,6 +62,10 @@ public struct SyncChanges: Equatable, Sendable {
     /// Games that are deleted on the server.
     public var removed: [UUID] = []
     public var players: [Player] = []
+    /// The complete list of the server, or `nil` when the players were not downloaded.
+    public var merges: [PlayerMerge]?
+    /// Games whose edits the server took during this pass.
+    public var confirmed: [UUID] = []
 }
 
 public struct SyncReport: Equatable, Sendable {

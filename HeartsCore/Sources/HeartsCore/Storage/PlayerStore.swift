@@ -35,8 +35,15 @@ public actor PlayerStore {
         return document.roster
     }
 
-    /// Adds the players of the server that this phone does not know.
-    public func merge(_ downloaded: [Player]) throws {
+    /// Adds the players of the server that this phone does not know, and takes its list of merges.
+    public func merge(_ downloaded: [Player], merges: [PlayerMerge]) throws {
+        var roster = try load()
+        let added = roster.merge(downloaded)
+        if roster.setMerges(merges) || added { try save(roster) }
+    }
+
+    /// Adds the players of one game. Its reply has no list of merges to take, so the merges stay.
+    public func add(_ downloaded: [Player]) throws {
         var roster = try load()
         if roster.merge(downloaded) { try save(roster) }
     }

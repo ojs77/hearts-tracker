@@ -23,12 +23,53 @@ public struct PlayerRoster: Equatable, Sendable, Codable {
     public static let maximumNameLength = 20
 
     public private(set) var players: [Player]
+    /// Optional, so that older files still load.
+    private var mergeList: [PlayerMerge]?
+
+    public var merges: [PlayerMerge] { mergeList ?? [] }
 
     public init() {
         players = []
     }
 
-    public var regulars: [Player] { players.filter(\.isRegular) }
+    /// A merged player is not offered for new games.
+    public var regulars: [Player] { unmerged.filter(\.isRegular) }
+
+    /// The players that do not count as another player.
+    public var unmerged: [Player] {
+        let merged = Set(merges.map(\.from))
+        return players.filter { !merged.contains($0.id) }
+    }
+
+    public func survivor(of id: PlayerID) -> PlayerID {
+        MergeMap(merges).survivor(of: id)
+    }
+
+    /// The merge that this game speaks against: both of its players sat in it.
+    public func conflict(in game: Game) -> PlayerMerge? {
+        let map = MergeMap(merges)
+        return merges.first { merge in
+            game.players.contains(merge.from)
+                && game.players.contains { $0 != merge.from && map.survivor(of: $0) == map.survivor(of: merge.from) }
+        }
+    }
+
+    /// The list of the server is complete: a merge that is not in it does not apply.
+    /// - Returns: `true` when the list changed.
+    @discardableResult
+    public mutating func setMerges(_ merges: [PlayerMerge]) -> Bool {
+        guard merges != self.merges else { return false }
+        mergeList = merges
+        return true
+    }
+
+    public mutating func add(_ merge: PlayerMerge) {
+        if !merges.contains(merge) { mergeList = merges + [merge] }
+    }
+
+    public mutating func remove(_ merge: PlayerMerge) {
+        mergeList = merges.filter { $0.id != merge.id }
+    }
 
     public func name(of id: PlayerID) -> String? {
         players.first { $0.id == id }?.name
@@ -42,7 +83,10 @@ public struct PlayerRoster: Equatable, Sendable, Codable {
         guard name.count <= Self.maximumNameLength else { throw PlayerError.nameTooLong }
         guard !name.contains("@") else { throw PlayerError.nameHasAtSign }
         // Two phones can each have added this name, so there can be more than one.
-        let same = players.indices.filter { players[$0].name.lowercased() == name.lowercased() }
+        let merged = Set(merges.map(\.from))
+        let same = players.indices.filter {
+            !merged.contains(players[$0].id) && players[$0].name.lowercased() == name.lowercased()
+        }
         if same.contains(where: { players[$0].isRegular }) { throw PlayerError.duplicateName }
         let existing = same.first
         guard regulars.count < Self.maximumRegulars else { throw PlayerError.tooManyRegulars }

@@ -31,12 +31,20 @@ extension Player {
 /// What the server answered to an upload.
 enum UploadReply {
     /// The server has the upload, as the current game or as a side version.
-    case saved(current: RemoteGame?)
+    case saved(current: RemoteGame?, keptAside: Bool)
+    /// Kept aside only because the server gave this phone the game anew and the reply was lost.
+    case oldNumber(current: RemoteGame, ScorerNumbers)
     case refused(reason: String)
     case unauthorized
     case blocked
     case limited(seconds: Int, allRequests: Bool)
     case fault
+}
+
+/// What the server holds for the controlling phone.
+struct ScorerNumbers: Decodable, Sendable {
+    let scorerNumber: Int
+    let editCounter: Int
 }
 
 /// One game of the public list.
@@ -46,22 +54,24 @@ struct RemoteGame: Decodable, Sendable {
     let game: Game
 }
 
+/// A record that may be bad.
+struct Lossy<Value: Decodable>: Decodable {
+    let value: Value?
+
+    init(from decoder: any Decoder) {
+        value = try? Value(from: decoder)
+    }
+}
+
 /// The public list. A bad record is skipped and the others are kept.
 struct PublicData: Decodable {
-    private struct Lossy<Value: Decodable>: Decodable {
-        let value: Value?
-
-        init(from decoder: any Decoder) {
-            value = try? Value(from: decoder)
-        }
-    }
-
     let games: [RemoteGame]
     let players: [Player]
     let deletedGameIDs: [UUID]
+    let merges: [PlayerMerge]
 
     private enum CodingKeys: String, CodingKey {
-        case games, players, deletedGameIds
+        case games, players, deletedGameIds, merges
     }
 
     init(from decoder: any Decoder) throws {
@@ -73,6 +83,8 @@ struct PublicData: Decodable {
         // Absent when no game is deleted.
         deletedGameIDs = (try values.decodeIfPresent([String].self, forKey: .deletedGameIds) ?? [])
             .compactMap { UUID(uuidString: $0) }
+        merges = (try values.decodeIfPresent([Lossy<PlayerMerge>].self, forKey: .merges) ?? [])
+            .compactMap(\.value)
     }
 }
 
@@ -94,11 +106,16 @@ struct SyncAPI: Sendable {
         let result: String?
         let error: String?
         let reason: String?
+        let controls: Bool?
     }
 
     /// The current game in the reply to an upload.
     private struct Current: Decodable {
         let game: RemoteGame
+    }
+
+    private struct Numbered: Decodable {
+        let game: ScorerNumbers
     }
 
     func upload(_ upload: GameUpload, token: String) async throws -> UploadReply {
@@ -118,7 +135,13 @@ struct SyncAPI: Sendable {
             guard Self.savedResults.contains(reply?.result ?? "") else { return .fault }
             let decoder = JSONDecoder()
             decoder.dateDecodingStrategy = .iso8601
-            return .saved(current: (try? decoder.decode(Current.self, from: response.body))?.game)
+            let current = (try? decoder.decode(Current.self, from: response.body))?.game
+            if reply?.controls == true, let current,
+                let numbers = (try? decoder.decode(Numbered.self, from: response.body))?.game
+            {
+                return .oldNumber(current: current, numbers)
+            }
+            return .saved(current: current, keptAside: reply?.result == "sideVersion")
         case (401, _): return .unauthorized
         case (403, "blocked"): return .blocked
         case (413, _): return .refused(reason: "too_large")

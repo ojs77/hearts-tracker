@@ -172,3 +172,119 @@ Open:
 - A copy that was resumed and then finished is replaced when the server's game changes. Its rounds stay on the server as a side version.
 - "Use this version" on a game that is still in play does not reach the phone that controls it.
 - Nothing tells the user that a resumed copy became a side version.
+
+## Task 3.4: corrections, delete, restore, versions, merge (server part)
+
+- Built on branch `task/3.4-corrections-api`, stacked on `task/3.2-sessions-limits`. Not merged.
+- Migration `0004` and the routes in `api/README.md`. The phone part is not built.
+- 110 API tests and the type check pass in a `node:24` container.
+- Choices: every server change raises the scorer number, so a late upload is a side version. A conflicting correction
+  is kept as a side version. Only finished games can be corrected or deleted. "Use this version" works for every
+  version. A merge stores a mapping only; games keep their player IDs. A merge of two linked players is refused.
+  The administrator is a database column that the owner sets by SQL. Version authors show as the linked player or nothing.
+- Open for the phone: a phone that had control ignores downloads, so it does not see a server correction or delete.
+  See "What the phone must do" in `api/README.md`.
+- Deployed to the test Worker and test D1 (migration `0004`). Checked without a token: the game list is unchanged in form, and the new protected routes give 401. No signed-in request was made against the deployment. No administrator is set.
+
+## Tasks 5.1 and 5.2: live view and take-over
+
+- Built on branch `task/5-live-and-takeover`, stacked on `task/3.3-sync`, with `task/3.4-corrections-api` merged in. Not merged.
+- Server: migration `0005` and the claim, control and handover routes in `api/README.md`.
+- Phone: `HeartsCore/Sources/HeartsCore/Sync` (`LiveEngine` and its parts) decides; `app/Sources/Live` shows it.
+- The open game is checked every 3 seconds. A test with the real interval shows a new round on a second simulated phone within 5 seconds.
+- Tests cover a normal handover, a locked scorer, a lost request and a lost reply during the handover, an app restart during it, "Keep scoring here", and paused-game claim. No round is lost in these cases.
+- Pull request 17. The `ios` run 51231648047 passed on its second attempt and made the unsigned app file. The first attempt failed only in the speed test of 500 games (Leaderboard 9.5 s, limit 4 s). This branch does not change the statistics.
+- Deployed to the test Worker and test D1 (migration `0005`). Checked without a token: the game list gives 200, and the new routes give 401. No signed-in request was made.
+- Not tested: on an iPhone, between two real phones, against the deployed Worker with a sign-in, and the handover screens in the simulator (the simulator build has no server).
+
+Choices made here (change them if necessary):
+
+- A request to take over lives for 15 seconds without a check. Only one phone can ask at a time.
+- After 6 seconds the asking phone says "Ask <name> to unlock their phone". The name shows only if the scorer's account is linked to a player.
+- The scorer's phone does not ask the user before it hands over.
+- The scorer's phone answers while the app is in front: for the open game, or else for the active game that it controls.
+- A claim or a handover is a version of kind `upload` in the version list.
+- A phone leaves control only if the server's game holds all the rounds that the phone has. If not, it scores on and says that its rounds are kept apart.
+- A take-over is refused while the phone has rounds of that game that are not uploaded.
+- A scorer's phone that a correction or a claim made obsolete finds this out when it opens the game, or when the app opens.
+
+Open:
+
+- A round that is added during the moment of a handover request is uploaded as a side version.
+- A game that was taken over but never opened again stays with that phone until another phone takes it over, and that phone must be awake.
+
+## Task 3.4: corrections on the phone
+
+- Built on branch `task/3.4-corrections-app`, stacked on `task/3.3-sync`, with `task/3.4-corrections-api` merged in. Not merged.
+- `HeartsCore/Sources/HeartsCore/History` holds the changes to shared history (`GameHistory`) and the merge rules. The screens are in `app/Sources/History`.
+- Screens: "Correct or delete game" on a finished game, round correction with "Reopen the game" or "Count the result", delete, versions with "Use this version", deleted games with restore (Account), "This is me" (Account), merge and undo (player page), and notices for side versions and merged players in one game.
+- This section closes the open points of task 3.3 about the 3.4 screens, `merges` and the side version notice.
+- `swift test` passes in the container (52 XCTest tests and 58 Swift Testing tests).
+- The `ios` run 51241658879 passed with the UI tests and made the unsigned app file.
+- UI tests `HistoryScreenTests` use a debug-only demo server in the app (sample `server`). It is not in a release build.
+
+Choices made here (change them if necessary):
+
+- A finished game with unsent edits is corrected on the phone, as before. After the upload, it is changed only on the server, also by the phone that scored it.
+- Each corrected round is sent at once. "Reopen" or "Count" is asked before the send.
+- A game that a correction or a used version puts in play again is controlled by this phone. Its other active games are paused.
+- Merged players count once in the statistics, the player lists and new games. Old games keep the names that played.
+- A game that both players of a merge played is marked. In that game, they count apart.
+- A merge is started on the page of the player who remains.
+- Merges are stored in the player file, so statistics work offline.
+- "Deleted games" shows to every signed-in person. The server refuses all but the owner.
+- The side version notice stays until the person taps "OK".
+
+Open and not verified:
+
+- Not tested on an iPhone or against the deployed Worker. The fake servers are not the Worker.
+- No UI test opens the versions, deleted games, link or merge buttons. `HeartsCore` tests cover their requests.
+- If the reply to a correction that reopens a game is lost, no phone controls the game until take-over (step 5).
+- "Use this version" on a game in play still does not reach the phone that controlled it.
+
+## Integration of task 3.4 (phone) and step 5
+
+- Built on branch `task/integration`: `task/5-live-and-takeover` (pull request 17) with `task/3.4-corrections-app` (pull request 16) merged in. Not merged into `task/3.3-sync`.
+- Faults that only the combination had, each now covered in `LiveHistoryTests`:
+  - A handover that the server kept as a side version did not tell the person. It now sets the side version notice.
+  - A version chosen with "Use this version" did not end an earlier handover or "Keep scoring here". The phone could then stay unable to score, or never follow a later take-over.
+- Two places did not compile after the merge: the handover confirmation, and the players of the live view. The live view now adds players and keeps the merges of the phone.
+- The fake server of the tests now routes the history and live requests together, and keeps a late handover as a side version, as the Worker does.
+- "Use this version" on a game in play now reaches the scoring phone at its next live check, if the chosen version holds all rounds of that phone. If not, the phone scores on and says that its rounds are kept apart. This replaces the open points about it above.
+- A lost reply to a correction that reopens a game: "Take over scoring" should give the phone control again, because the server still names it. No test covers this.
+- Not tested on an iPhone, between two real phones, or against the deployed Worker with a sign-in.
+
+## Fixes after the acceptance review
+
+On branch `task/integration` (pull request 18). Each fault has a test that failed before the fix:
+`HeartsCore/Tests/HeartsCoreTests/AcceptanceTests.swift` and `api/test/acceptance.test.ts`.
+
+1. A handover sent again after a lost reply keeps newer saves as a side version. The reply has `keptAside`, and the app shows the notice.
+2. A phone that lost control follows the server after its own rounds are on the server. It does not follow while the person still scores an active copy that the server's game does not show, and that game is in play.
+3. After a lost reply to "Resume game", the upload reply says `controls`. The phone takes the new scorer number and sends again, if its game holds every round of the server's game.
+4. "Use this version" on an active game needs control. It cannot change the players after round 1.
+5. and 6. The app checks the open game and also its own active games and unfinished handovers (at most 3 games).
+7. A failed upload is tried again after 5, 30 and 120 seconds while the app is open.
+8. A merge of two players of one game stays apart only for those two. Other merges apply.
+9. A signed-in request writes its session row at most once a day, and never for a blocked account.
+
+Choices made here (change them if necessary):
+
+- A save of a copy takes control only when it resumes a paused game. A save from an editor that was open is uploaded and kept as a side version.
+- Fault 6 was read as: a handover that is left unfinished is completed or dropped also when its game is not open.
+
+Remaining risks:
+
+- A phone whose copy lacks server rounds does not take the new scorer number after a lost "Resume game" reply. Its uploads stay side versions, with the notice.
+- On a paused game, any signed-in phone can still choose a version with the same players and fewer rounds. All versions are kept.
+- A finished copy that the server kept apart is replaced by the server's game at the next download, not at the next live check.
+- Not tested on an iPhone or between two real phones. No UI test covers the checks of a second game.
+Results:
+
+- `swift test` (86 XCTest tests and 58 Swift Testing tests), 129 API tests, the type check, the tool tests and the privacy check pass.
+- The `ios` run 51267145235 passed on its fourth attempt and made the unsigned app file.
+  - Attempt 1: one scoring test failed, then `xcodebuild` hung until the 90-minute limit.
+  - Attempt 2: the 500-game speed test and one dark-mode screenshot test failed (the Games screen did not show in 30 s).
+  - Attempt 3: only the 500-game speed test failed (4.7 s, limit 4 s).
+  - The UI tests are unstable on this runner. This change does not touch score entry or statistics timing.
+- Deployed to the test Worker. No new migration. Without a token, the game list gives 200 and the account route gives 401. No signed-in request was made.
