@@ -83,3 +83,15 @@ The plan and design are in the owner's local `plans` folder (`2026-12-22-hearts-
 - Open for task 3.3: handle `403 blocked` and `429`. The app now shows them as a server error.
 - Not verified: the request limit on Cloudflare, and sign-in from a phone against this version.- Deployed to the test Worker and test D1 (migrations `0002` and `0003`). Checked without a token: the game list is empty, and protected routes give 401. No signed-in request was made against the deployment.
 - Mac job: the first run on the task 3.1 branch failed in two UI tests (`no button Player A won with 17`) with no change in `app/` or `HeartsCore/`. A later run passed. Treat these tests as unstable.
+
+## Task 3.4: corrections, delete, restore, versions, merge (server part)
+
+- Built on branch `task/3.4-corrections-api`, stacked on `task/3.2-sessions-limits`. Not merged.
+- Migration `0004` and the routes in `api/README.md`. The phone part is not built.
+- 110 API tests and the type check pass in a `node:24` container.
+- Choices: every server change raises the scorer number, so a late upload is a side version. A conflicting correction
+  is kept as a side version. Only finished games can be corrected or deleted. "Use this version" works for every
+  version. A merge stores a mapping only; games keep their player IDs. A merge of two linked players is refused.
+  The administrator is a database column that the owner sets by SQL. Version authors show as the linked player or nothing.
+- Open for the phone: a phone that had control ignores downloads, so it does not see a server correction or delete.
+  See "What the phone must do" in `api/README.md`.
