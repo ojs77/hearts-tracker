@@ -11,7 +11,18 @@ A signed-in request has `Authorization: Bearer <sessionToken>`.
 | `POST /v1/session` with `{"idToken": "..."}` | `201 {"sessionToken", "account"}` |
 | `GET /v1/account` (signed in) | `200 {"account"}` |
 
-`account` is `{"id", "provider", "displayName"}`. Only the person who signed in sees it.
+`account` is `{"id", "provider", "displayName", "playerId"}`. Only the person who signed in sees it.
+`playerId` is `null` until the account is linked to a player.
+
+## "This is me" (signed in)
+
+| Request | Reply |
+| --- | --- |
+| `PUT /v1/account/player` with `{"playerId": "..."}` | `200 {"account"}` |
+| `DELETE /v1/account/player` | `200 {"account"}` |
+
+The player must be on the server, so upload a game with the player first. A player has at most one account.
+A new link replaces the earlier link of the account. Every change is recorded. Public data does not show links.
 
 ## Upload a game (signed in)
 
@@ -71,6 +82,11 @@ A player is `{"id", "name", "isRegular"}`.
 | Status | `error` | When |
 | --- | --- | --- |
 | 401 | `unauthorized` | No valid session. Sign in again. |
+| 403 | `blocked` | The owner blocked the account. Downloads still work without a token. |
+| 409 | `player_taken` | Another account has this player. |
+| 422 | `invalid_request` | The link request has no valid `playerId`. |
+| 429 | `write_limit` | The daily write limit is used. `retry-after` gives the seconds to midnight UTC. |
+| 429 | `too_many_requests` | Too many requests from this IP address. Wait for `retry-after` seconds. |
 | 404 | `not_found` | No such address or game. |
 | 413 | `too_large` | The upload is over 256 KiB. |
 | 422 | `invalid_game` | The upload can never be saved as it is. `reason` says why. |
@@ -90,6 +106,26 @@ The server applies these limits:
 - The controlling phone cannot change the players when the server holds a round.
 - A player ID has 1 to 64 letters, digits or hyphens. A name has 1 to 20 characters.
   A name with `@` is refused, because names are public. `HeartsCore` does not refuse it yet.
+
+## Limits and block
+
+| Limit | Value | Set by |
+| --- | --- | --- |
+| Writes for one account for each UTC day | 1000 | `WRITE_LIMIT_ACCOUNT` |
+| Writes for all accounts for each UTC day | 3000 | `WRITE_LIMIT_TOTAL` |
+| Requests for one IP address in 60 seconds | 600 | `ratelimits` in `wrangler.jsonc` |
+
+A write is a sign-in, an upload, a link or an unlink, also when it changes nothing or is refused as invalid.
+The IP limit counts all requests. Cloudflare applies it for each location, so it is approximate.
+
+To block an account, the owner runs these statements:
+
+```
+npx wrangler d1 execute hearts-tracker-test --remote -c wrangler.local.jsonc --command "SELECT id, display_name FROM accounts"
+npx wrangler d1 execute hearts-tracker-test --remote -c wrangler.local.jsonc --command "UPDATE accounts SET blocked_at_ms = unixepoch() * 1000 WHERE id = '<account id>'"
+```
+
+Set `blocked_at_ms = NULL` to remove the block. The output of the first statement is private.
 
 ## Not built yet
 

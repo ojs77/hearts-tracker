@@ -52,7 +52,7 @@ npx wrangler d1 create hearts-tracker-test
 cp wrangler.jsonc wrangler.local.jsonc
 ```
 
-Put the new database ID in `wrangler.local.jsonc`. Git ignores this file. Then:
+Put the new database ID in `wrangler.local.jsonc`. Git ignores this file. When `wrangler.jsonc` changes, copy it again and put the ID back. Then:
 
 ```
 npx wrangler d1 migrations apply hearts-tracker-test --remote -c wrangler.local.jsonc
