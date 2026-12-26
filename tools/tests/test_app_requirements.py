@@ -10,6 +10,8 @@ import app_requirements
 INFO = {
     "CFBundleIdentifier": "app.heartstracker.HeartsTracker",
     "CFBundleIconName": "AppIcon",
+    # The icon compiler writes this entry, so it shows that the icon is in the app.
+    "CFBundleIcons": {"CFBundlePrimaryIcon": {"CFBundleIconName": "AppIcon"}},
     "CFBundleShortVersionString": "0.1.0",
     "CFBundleVersion": "12.1",
     "ITSAppUsesNonExemptEncryption": False,
@@ -43,6 +45,7 @@ class AppRequirementsTest(unittest.TestCase):
         for name in (
             "CFBundleIdentifier",
             "CFBundleIconName",
+            "CFBundleIcons",
             "CFBundleShortVersionString",
             "CFBundleVersion",
             "ITSAppUsesNonExemptEncryption",

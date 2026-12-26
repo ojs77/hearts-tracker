@@ -27,6 +27,8 @@ targets:
       path: Generated/Info.plist
       properties:
         CFBundleDisplayName: Hearts
+        # The icon compiler names the icon only inside CFBundleIcons. App Store Connect asks for this key.
+        CFBundleIconName: AppIcon
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}

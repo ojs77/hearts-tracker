@@ -23,6 +23,9 @@ class BuiltApp:
         for key in ("CFBundleIconName", "CFBundleShortVersionString", "CFBundleVersion"):
             if not self._info.get(key):
                 yield f"{key} is missing"
+        # The icon compiler writes this entry, so it shows that the icon is in the app.
+        if not self._info.get("CFBundleIcons", {}).get("CFBundlePrimaryIcon"):
+            yield "CFBundleIcons has no primary icon"
         if self._info.get("ITSAppUsesNonExemptEncryption") is not False:
             yield "ITSAppUsesNonExemptEncryption is not false"
         sdk = str(self._info.get("DTPlatformVersion", "0")).split(".")[0]

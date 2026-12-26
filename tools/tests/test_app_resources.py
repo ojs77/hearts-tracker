@@ -22,6 +22,7 @@ class AppResourcesTest(unittest.TestCase):
         project = (APP / "project.yml").read_text(encoding="utf-8")
 
         self.assertIn("ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon", project)
+        self.assertIn("CFBundleIconName: AppIcon", project)
         self.assertIn("ITSAppUsesNonExemptEncryption: false", project)
 
     def test_the_privacy_manifest_gives_the_reason_for_user_defaults(self):
