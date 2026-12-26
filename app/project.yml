@@ -31,9 +31,12 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # The app uses only the encryption of iOS (HTTPS and the Keychain), which is exempt.
+        ITSAppUsesNonExemptEncryption: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.heartstracker.HeartsTracker
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
   HeartsTrackerUITests:
     type: bundle.ui-testing
     platform: iOS
