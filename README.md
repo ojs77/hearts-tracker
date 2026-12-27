@@ -36,6 +36,10 @@ Set two repository secrets. The Mac job puts them into the unsigned app file:
 Without both secrets, the screen says that sign-in is not set up. The app file holds both values,
 and signed-in GitHub users can download the files of a public repository's workflow runs.
 
+## TestFlight
+
+The `testflight` workflow, started by hand, uploads the app. See [`docs/testflight.md`](docs/testflight.md).
+
 ## API
 
 A Cloudflare Worker and D1 database in `api/`. This is the test deployment. The contract is in [`api/README.md`](api/README.md).

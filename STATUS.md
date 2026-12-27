@@ -288,3 +288,12 @@ Results:
   - Attempt 3: only the 500-game speed test failed (4.7 s, limit 4 s).
   - The UI tests are unstable on this runner. This change does not touch score entry or statistics timing.
 - Deployed to the test Worker. No new migration. Without a token, the game list gives 200 and the account route gives 401. No signed-in request was made.
+
+## TestFlight distribution
+
+- Built on branch `task/testflight`, stacked on `task/integration`. Not merged.
+- `.github/workflows/testflight.yml` (manual only) archives unsigned, adds the sign-in settings, then signs with cloud signing and uploads. Owner guide: `docs/testflight.md`.
+- Added: app icon, `ITSAppUsesNonExemptEncryption`, privacy manifest, tool checks in `tools/`. The `ios` job now makes its app file from an archive and checks it.
+- Branch `task/testflight-dispatch` is `main` plus the workflow file, so the owner can make the Run button show.
+- Not run: the upload. The Apple secrets do not exist. Signing an unsigned archive at export is not proven.
+- Open: enrolment, the app record, the API key, the secrets and the tester group (owner).

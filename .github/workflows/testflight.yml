@@ -1,0 +1,83 @@
+name: testflight
+
+# A person starts this. It never runs on a push or a pull request.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+
+jobs:
+  upload:
+    # Apple accepts uploads only from Xcode 26 or later. The default Xcode of this image is 26.
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+      # First, so that a missing secret stops the run in seconds.
+      - name: Check the secrets
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          GOOGLE_IOS_CLIENT_ID: ${{ secrets.GOOGLE_IOS_CLIENT_ID }}
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+        run: |
+          mkdir -m 700 "$RUNNER_TEMP/upload"
+          python3 ../tools/testflight_setup.py "$RUNNER_TEMP/upload"
+      - name: Install XcodeGen
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -sSfL -o xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  xcodegen.zip" | shasum -a 256 -c -
+          unzip -q xcodegen.zip
+          echo "$PWD/xcodegen/bin" >> "$GITHUB_PATH"
+      - run: xcodegen generate
+      # Unsigned: a signed archive needs a development profile, and that needs a registered device.
+      # Apple's cloud signs the app at the export.
+      - name: Archive
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          BLOCKED_NAMES: ${{ secrets.BLOCKED_NAMES }}
+        run: |
+          log="$RUNNER_TEMP/archive.log"
+          xcodebuild archive -project HeartsTracker.xcodeproj -scheme HeartsTracker -configuration Release \
+            -destination "generic/platform=iOS" -archivePath "$RUNNER_TEMP/HeartsTracker.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }}.${{ github.run_attempt }} \
+            > "$log" 2>&1 || { python3 ../tools/build_errors.py "$log"; exit 1; }
+      # Before the signing, because a change after it breaks the signature.
+      - name: Add the sign-in settings
+        env:
+          GOOGLE_IOS_CLIENT_ID: ${{ secrets.GOOGLE_IOS_CLIENT_ID }}
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+        run: |
+          app="$RUNNER_TEMP/HeartsTracker.xcarchive/Products/Applications/HeartsTracker.app"
+          python3 ../tools/sign_in_injection.py "$app/Info.plist"
+          python3 ../tools/app_requirements.py "$app"
+      # The full log is never shown: it can hold the name of the team.
+      - name: Sign and upload to TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          BLOCKED_NAMES: ${{ secrets.BLOCKED_NAMES }}
+        run: |
+          log="$RUNNER_TEMP/export.log"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/HeartsTracker.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/upload/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/upload/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            > "$log" 2>&1 || { python3 ../tools/build_errors.py "$log"; exit 1; }
+          echo "Uploaded build ${{ github.run_number }}.${{ github.run_attempt }}."
+      - name: Delete the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/upload"
