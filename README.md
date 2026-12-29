@@ -38,15 +38,7 @@ and signed-in GitHub users can download the files of a public repository's workf
 
 ## API
 
-A Cloudflare Worker and D1 database in `api/`. This is the test deployment.
-
-| Request | Reply |
-| --- | --- |
-| `POST /v1/session` with `{"idToken": "..."}` | `201` with `sessionToken` and `account` |
-| `GET /v1/account` with `Authorization: Bearer <sessionToken>` | `200` with `account` |
-
-A refused request gets `401`. An account is a provider and its subject. The email
-address is never stored or returned. Rate limits and account blocking do not exist yet.
+A Cloudflare Worker and D1 database in `api/`. This is the test deployment. The contract is in [`api/README.md`](api/README.md).
 
 ### Deploy the test API
 
@@ -60,7 +52,7 @@ npx wrangler d1 create hearts-tracker-test
 cp wrangler.jsonc wrangler.local.jsonc
 ```
 
-Put the new database ID in `wrangler.local.jsonc`. Git ignores this file. Then:
+Put the new database ID in `wrangler.local.jsonc`. Git ignores this file. When `wrangler.jsonc` changes, copy it again and put the ID back. Then:
 
 ```
 npx wrangler d1 migrations apply hearts-tracker-test --remote -c wrangler.local.jsonc

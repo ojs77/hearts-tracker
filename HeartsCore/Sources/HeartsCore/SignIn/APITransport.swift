@@ -17,10 +17,17 @@ public struct APIRequest: Equatable, Sendable {
 public struct APIResponse: Equatable, Sendable {
     public let status: Int
     public let body: Data
+    public let headers: [String: String]
 
-    public init(status: Int, body: Data) {
+    public init(status: Int, body: Data, headers: [String: String] = [:]) {
         self.status = status
         self.body = body
+        self.headers = headers
+    }
+
+    /// HTTP header names have no fixed case.
+    func header(_ name: String) -> String? {
+        headers.first { $0.key.lowercased() == name.lowercased() }?.value
     }
 }
 

@@ -6,6 +6,7 @@ struct DataFolder: Sendable {
 
     var games: URL { url.appendingPathComponent("Games", isDirectory: true) }
     var players: URL { url.appendingPathComponent("players.json") }
+    var deviceID: URL { url.appendingPathComponent("device-id") }
 
     /// A UI test gives each test its own folder, so that no test touches other data.
     static func forThisLaunch() -> DataFolder {

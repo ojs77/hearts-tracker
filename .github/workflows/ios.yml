@@ -1,6 +1,12 @@
 name: ios
 
-on: [push]
+# Only the app and its library need the slow Mac job.
+on:
+  push:
+    paths:
+      - app/**
+      - HeartsCore/**
+      - .github/workflows/ios.yml
 
 permissions:
   contents: read

@@ -35,6 +35,12 @@ public actor PlayerStore {
         return document.roster
     }
 
+    /// Adds the players of the server that this phone does not know.
+    public func merge(_ downloaded: [Player]) throws {
+        var roster = try load()
+        if roster.merge(downloaded) { try save(roster) }
+    }
+
     public func save(_ roster: PlayerRoster) throws {
         _ = try load()
         try FileManager.default.createDirectory(

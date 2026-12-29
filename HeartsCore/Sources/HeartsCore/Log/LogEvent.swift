@@ -7,6 +7,7 @@ public enum LogEvent: Equatable, Sendable {
     case exportPrepared(games: Int, unreadable: Int)
     case unreadableGameFile(GameFileProblem)
     case failed(LogAction, ErrorCode)
+    case gamesHeld(SyncStatus)
 
     var message: String {
         switch self {
@@ -20,6 +21,9 @@ public enum LogEvent: Equatable, Sendable {
             "unreadable game file: newer schema \(version)"
         case .failed(let action, let error):
             "\(action.rawValue) failed: \(error.domain) \(error.code)"
+        case .gamesHeld(let status):
+            // The line holds only counts and fixed words.
+            "sync: \(status.line ?? "nothing waiting")"
         }
     }
 }

@@ -4,6 +4,7 @@ import SwiftUI
 /// Sign-in to the server. Scoring does not need it.
 struct AccountView: View {
     @State private var model = AppServices.signIn.map { AccountModel(configuration: $0) }
+    @Environment(SyncModel.self) private var sync
 
     var body: some View {
         List {
@@ -19,6 +20,14 @@ struct AccountView: View {
         }
         .navigationTitle("Account")
         .task { await model?.check() }
+        .onChange(of: model?.state) { _, state in
+            switch state {
+            case .signedIn: Task { await sync.run(.signedIn) }
+            // Only the line about the waiting games changes.
+            case .signedOut: Task { await sync.run(.retry) }
+            default: break
+            }
+        }
     }
 }
 

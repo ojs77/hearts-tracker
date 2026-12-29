@@ -36,6 +36,10 @@
             }
             let store = GameStore(directory: folder.games)
             for game in games { try await store.save(game) }
+            // A game that another phone is scoring, as a download leaves it.
+            if sample == "shared" {
+                try await store.apply(download: fourPlayerGame(players), version: 1)
+            }
 
             if sample == "damaged" {
                 let url = store.fileURL(for: UUID())
