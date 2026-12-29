@@ -26,6 +26,16 @@ export class Gatekeeper {
     return accountId;
   }
 
+  isAdministrator(accountId: string): Promise<boolean> {
+    return this.accounts.isAdministrator(accountId);
+  }
+
+  /** Passes on the account of the owner, and refuses every other account. */
+  async administrator(accountId: string): Promise<string> {
+    if (!(await this.isAdministrator(accountId))) throw new Refusal(403, 'not_admin');
+    return accountId;
+  }
+
   /** A sign-in writes a session, so it is checked and counted like any write. */
   async admitSignIn(accountId: string): Promise<void> {
     await this.checkNotBlocked(accountId);

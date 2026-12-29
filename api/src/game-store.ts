@@ -4,12 +4,14 @@ import type { Control } from './upload-rules';
 /** A version of a game, as anyone may see it. */
 export type PublicGame = Readonly<{ id: string; version: number; schemaVersion: number; game: GameDocument }>;
 
-export type StoredGame = Readonly<{ current: PublicGame; control: Control; latestNumber: number }>;
+export type StoredGame = Readonly<{ current: PublicGame; control: Control; latestNumber: number; deleted: boolean }>;
 
 export type StoredVersion = Readonly<{ id: string; side: boolean }>;
 
 type GameRow = { version: number; schema_version: number; document: string };
-type StoredRow = GameRow & { device_id: string; scorer_number: number; edit_counter: number; latest: number };
+type StoredRow = GameRow & {
+  device_id: string; scorer_number: number; edit_counter: number; deleted: number; latest: number;
+};
 
 const CURRENT = `FROM games g JOIN game_versions v ON v.game_id = g.id AND v.number = g.version`;
 
@@ -22,17 +24,26 @@ function toPublic(row: GameRow): PublicGame {
 export class GameStore {
   constructor(private readonly db: D1Database, private readonly now: () => number = Date.now) {}
 
-  async list(): Promise<PublicGame[]> {
+  list(): Promise<PublicGame[]> {
+    return this.listWhere(false);
+  }
+
+  listDeleted(): Promise<PublicGame[]> {
+    return this.listWhere(true);
+  }
+
+  private async listWhere(deleted: boolean): Promise<PublicGame[]> {
     const { results } = await this.db
       .prepare(`SELECT g.version, v.schema_version, v.document ${CURRENT}
-        ORDER BY json_extract(v.document, '$.startedAt') DESC, g.id`)
+        WHERE g.deleted = ? ORDER BY json_extract(v.document, '$.startedAt') DESC, g.id`)
+      .bind(deleted ? 1 : 0)
       .all<GameRow>();
     return results.map(toPublic);
   }
 
   async find(id: string): Promise<StoredGame | null> {
     const row = await this.db
-      .prepare(`SELECT g.version, g.device_id, g.scorer_number, g.edit_counter, v.schema_version, v.document,
+      .prepare(`SELECT g.version, g.device_id, g.scorer_number, g.edit_counter, g.deleted, v.schema_version, v.document,
           (SELECT MAX(number) FROM game_versions WHERE game_id = g.id) AS latest
         ${CURRENT} WHERE g.id = ?`)
       .bind(id.toLowerCase())
@@ -41,6 +52,7 @@ export class GameStore {
       current: toPublic(row),
       control: { deviceId: row.device_id, scorerNumber: row.scorer_number, editCounter: row.edit_counter },
       latestNumber: row.latest,
+      deleted: row.deleted === 1,
     };
   }
 

@@ -6,6 +6,8 @@ export class Refusal extends Error {
     private readonly status: number,
     private readonly code: string,
     private readonly retryAfterSeconds?: number,
+    /** More fields of the reply, such as the current game. */
+    private readonly details: object = {},
   ) {
     super(code);
   }
@@ -13,6 +15,6 @@ export class Refusal extends Error {
   response(): Response {
     const headers: Record<string, string> = {};
     if (this.retryAfterSeconds !== undefined) headers['retry-after'] = String(this.retryAfterSeconds);
-    return reply(this.status, { error: this.code }, headers);
+    return reply(this.status, { error: this.code, ...this.details }, headers);
   }
 }
